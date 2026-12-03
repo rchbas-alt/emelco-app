@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>EMELCO — Billing 2026 (CCAC)</title>
+<title>EMELCO — Billing</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@300;400;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f0f2f5;--bg2:#ffffff;--bg3:#f5f6f8;--border:#dde1e9;--border2:#c8cdd8;--accent:#d4820a;--accent2:#c04a18;--green:#1a8c52;--red:#c0392b;--blue:#2563eb;--purple:#7c3aed;--text:#1a1e2e;--text2:#5a6175;--text3:#9099b0;--card:#ffffff;--input-bg:#f8f9fb;--shadow:0 2px 12px rgba(0,0,0,0.08);--radius:10px}
@@ -148,7 +148,7 @@ tr.en-section.clickable:hover td{background:#eceef3}
   </div>
 </div>
 
-<div id="emelco-bar" data-page="billing" data-sub="Service invoices &amp; collections · CCAC 2026"></div>
+<div id="emelco-bar" data-page="billing" data-sub="Service invoices &amp; collections"></div>
 <script src="shell.js"></script>
 
 <div class="tabs">
@@ -164,6 +164,8 @@ tr.en-section.clickable:hover td{background:#eceef3}
   <!-- OVERVIEW -->
   <div class="page active" id="page-overview">
     <div class="toolbar">
+      <select class="filter-select" id="ov-year" onchange="renderOverview()" title="Show figures for entries whose trip period starts in this year"><option value="">All years</option></select>
+      <span class="muted" style="font-size:12px">Year = trip period start. Overdue-by-BU below always shows everything still unpaid.</span>
       <div class="spacer"></div>
       <button class="btn btn-ghost btn-sm" onclick="exportOverview()">⬇ Export CSV (by period)</button>
     </div>
@@ -298,6 +300,7 @@ tr.en-section.clickable:hover td{background:#eceef3}
         <option value="voided">Voided</option>
       </select>
       <select class="filter-select" id="enBuFilter" onchange="renderEntries()"><option value="">All BU</option></select>
+      <select class="filter-select" id="enYearFilter" onchange="renderEntries()" title="Trip period start year"><option value="">All years</option></select>
       <input type="search" class="search-box" id="enSearch" placeholder="Search SI#, SBU, period…" oninput="renderEntries()">
     </div>
     <div class="toolbar" id="bulkBar" style="display:none;background:#f0fdf4;border:1px solid var(--green);border-radius:8px;padding:8px 12px">
@@ -522,7 +525,8 @@ tr.en-section.clickable:hover td{background:#eceef3}
    Entry model: one row per BU + SBU + TYPE + Trip Start/End period.
    SI# is an optional field on an entry, not a grouping key.
    ============================================================ */
-const APP_VERSION = '202610241900';
+const APP_VERSION = '202612031100'; // Year rollover prep: Overview + Entries year selectors, Net billing label follows the selected year (was fixed '2026'); neutral titles.
+// prev: '202610241900';
 const CLIENT   = 'CCAC';
 const UNBILLED_CLIENTS = ['CCAC','CMIP','CDI']; // sister companies under the same billing process — trip-level BU shown per row, not split into separate pages
 const YEAR     = 2026;
@@ -1338,7 +1342,7 @@ function switchTab(name){
 
 function buildOverviewPeriods(){
   const byPeriod={};
-  activeEntries().forEach(e=>{ const key=(e.tripStart||'?')+' — '+(e.tripEnd||'?'); byPeriod[key]=byPeriod[key]||{entries:[],net:0,due:0,statuses:new Set()};
+  ovEntries().forEach(e=>{ const key=(e.tripStart||'?')+' — '+(e.tripEnd||'?'); byPeriod[key]=byPeriod[key]||{entries:[],net:0,due:0,statuses:new Set()};
     const t=entryCalc(e); byPeriod[key].entries.push(e); byPeriod[key].net+=t.net; byPeriod[key].due+=t.due; byPeriod[key].statuses.add(e.status); });
   return byPeriod;
 }
@@ -1354,8 +1358,9 @@ function exportOverview(){
   downloadCSV('emelco_billing_overview_'+todayISO()+'.csv', headers, data);
 }
 function renderOverview(){
+  fillYearSelect('ov-year','All years');
   let net=0,paid=0,proc=0,over=0,overSubmitted=0,overNotSubmitted=0;
-  activeEntries().forEach(e=>{ const t=entryCalc(e),s=entryStatusInfo(e); net+=t.due;
+  ovEntries().forEach(e=>{ const t=entryCalc(e),s=entryStatusInfo(e); net+=t.due;
     if(s.cls==='paid'){ paid+=t.due; return; }
     if(e.status==='submitted'){ proc+=t.due; if(s.cls==='unpaid'){ over+=t.due; overSubmitted+=t.due; } return; }
     if(s.cls==='unpaid'){ over+=t.due; overNotSubmitted+=t.due; } });
@@ -1363,7 +1368,7 @@ function renderOverview(){
   const noCutoffTrips=TRIPS.filter(t=>String(t.status||'').toLowerCase()==='completed' && !isBilled(t));
   const noCutoffTotal=noCutoffTrips.reduce((a,t)=>a+tripDue(t),0);
   $('#ov-stats').innerHTML=`
-    ${stat('total','Net billing '+YEAR,'₱'+peso(net),activeEntries().length+' entries')}
+    ${stat('total','Net billing '+(ovYear()||'(all years)'),'₱'+peso(net),ovEntries().length+' entries')}
     ${stat('collected','Collected','₱'+peso(paid),pct+'% settled')}
     ${stat('processing','In processing','₱'+peso(proc),'submitted to client (incl. overdue)')}
     ${stat('overdue','Overdue','₱'+peso(over),`₱${peso(overSubmitted)} submitted &amp; overdue · ₱${peso(overNotSubmitted)} not even submitted`)}
@@ -1377,7 +1382,7 @@ function renderOverview(){
       <div class="stat-value">₱${peso(proc+noCutoffTotal)}</div>
       <div class="stat-sub">Overall amount still with client, expected eventually</div>
     </div>`;
-  $('#ov-count').textContent=activeEntries().length?`${activeEntries().length} entries`:'';
+  $('#ov-count').textContent=ovEntries().length?`${ovEntries().length} entries`:'';
   renderOverdueByBU();
   const byPeriod=buildOverviewPeriods();
   const keys=Object.keys(byPeriod).sort().reverse();
@@ -1428,7 +1433,20 @@ function renderOverdueByBU(){
     </tr>`).join('');
 }
 
+// Years present in the data (by trip-period start) - feeds the Overview and Entries year selectors.
+function entryYears(){
+  const ys=new Set();
+  STATE.entries.forEach(e=>{ const y=String(e.tripStart||'').slice(0,4); if(/^\d{4}$/.test(y)) ys.add(y); });
+  return [...ys].sort().reverse();
+}
+function fillYearSelect(id,label){
+  const el=$('#'+id); if(!el) return; const cur=el.value;
+  el.innerHTML=`<option value="">${label}</option>`+entryYears().map(y=>`<option value="${y}" ${y===cur?'selected':''}>${y}</option>`).join('');
+}
+function ovYear(){ const el=$('#ov-year'); return el?el.value:''; }
+function ovEntries(){ const y=ovYear(); return activeEntries().filter(e=>!y||String(e.tripStart||'').slice(0,4)===y); }
 function populateBuFilter(){
+  fillYearSelect('enYearFilter','All years');
   const sel=$('#enBuFilter'); const cur=sel.value;
   sel.innerHTML=`<option value="">All BU</option>`+STATE.bus.map(b=>`<option ${b.name===cur?'selected':''}>${esc(b.name)}</option>`).join('');
   const plSel=$('#plBuFilter'); if(plSel){ const plCur=plSel.value;
@@ -1444,6 +1462,8 @@ function getFilteredEntries(){
   else if(statusF==='overdue') rows=rows.filter(e=>!e.voided && entryStatusInfo(e).cls==='unpaid');
   else if(statusF){ rows=rows.filter(e=>e.status===statusF && !e.voided); }
   if(buF) rows=rows.filter(e=>e.bu===buF);
+  const yF=($('#enYearFilter')||{}).value||'';
+  if(yF) rows=rows.filter(e=>String(e.tripStart||'').slice(0,4)===yF);
   if(q) rows=rows.filter(e=>((e.si||'')+' '+(e.sbu||'')+' '+(e.tripStart||'')+' '+(e.tripEnd||'')+' '+(e.chequeNo||'')+' '+(e.chequeRemark||'')).toLowerCase().includes(q));
   // Oldest Date Submitted first (matches Rhoda's workflow — filter to Submitted,
   // scan top-down, select whatever a new cheque covers). Entries with no
