@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>EMELCO — Trip List Manager 2026</title>
+<title>EMELCO — Trip List Manager</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@300;400;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
@@ -240,7 +240,7 @@ body.role-operations .fin-only{display:none!important}
       <div class="login-logo-mark">EM</div>
       <div>
         <div class="login-title">EMELCO Logistics</div>
-        <div class="login-sub">Trip List Manager — 2026</div>
+        <div class="login-sub">Trip List Manager</div>
       </div>
     </div>
     <div class="role-pick">
@@ -253,7 +253,7 @@ body.role-operations .fin-only{display:none!important}
   </div>
 </div>
 
-<div id="emelco-bar" data-page="trips" data-sub="Trip list manager · 2026"></div>
+<div id="emelco-bar" data-page="trips" data-sub="Trip list manager"></div>
 <script src="shell.js"></script>
 <div class="emb-tools">
   <span id="version-badge" style="font-size:10px;color:var(--text3);font-family:'DM Mono',monospace;cursor:default;border:1px solid var(--border);border-radius:4px;padding:1px 5px"></span>
@@ -295,6 +295,7 @@ body.role-operations .fin-only{display:none!important}
       <option value="">All Clients</option>
     </select>
     <select class="filter-select" id="filter-area" onchange="currentPage=1;renderTable()"><option value="">All Areas</option></select>
+    <select class="filter-select" id="filter-year" onchange="currentPage=1;renderTable()" title="Filter by trip start year"><option value="">All Years</option></select>
     <select class="filter-select" id="filter-week" onchange="currentPage=1;renderTable()"><option value="">All Weeks</option></select>
     <select class="filter-select" id="filter-driver" onchange="currentPage=1;renderTable()"><option value="">All Drivers</option></select>
     <select class="filter-select" id="filter-cutoff" onchange="currentPage=1;renderTable()">
@@ -1356,7 +1357,8 @@ let currentPage=1;
 const PAGE_SIZE=50;
 
 // ===== APP VERSION =====
-const APP_VERSION = '202611142240'; // 13th Month: Paid column + Paid/Still-to-pay cards + CSV download; new Owner-only CA & Bond report tab with critical flags. Earlier: 13th Month: per-person driver/helper rate overrides (blank = default). Earlier: 13th Month & Bonus Report tab (Owner): trip-rate-based 13th month for drivers/helpers + standard-pay-based for office/admin/tech, per-person discretionary bonus, total cost view, print; Staff tab 13th month column. Previous: Payment status dots (matches billing.html's own period logic), fully-paid periods collapse into a summary row (Collapse/Expand all, chevron toggle), dupe UI simplified (EXACT/SIMILAR now small badges, no banner), per-BU client badge colors
+const APP_VERSION = '202612031100'; // Year rollover prep: continuous week numbers (2027 Wk1 = week 54, shown as '2027 Wk 1'), Year filter on trips, year-grouped payroll week pickers, 13th Month year selector + year-scoped rates/bonus/paid, per-year payroll history totals; neutral titles.
+// prev: '202611142240'; // 13th Month: Paid column + Paid/Still-to-pay cards + CSV download; new Owner-only CA & Bond report tab with critical flags. Earlier: 13th Month: per-person driver/helper rate overrides (blank = default). Earlier: 13th Month & Bonus Report tab (Owner): trip-rate-based 13th month for drivers/helpers + standard-pay-based for office/admin/tech, per-person discretionary bonus, total cost view, print; Staff tab 13th month column. Previous: Payment status dots (matches billing.html's own period logic), fully-paid periods collapse into a summary row (Collapse/Expand all, chevron toggle), dupe UI simplified (EXACT/SIMILAR now small badges, no banner), per-BU client badge colors
 // prev: '202609172000'; // Added DR # and Trip Ticket as toggleable columns (off by default, on in Billing check/Operations presets); DR # added to search (trip ticket was already searchable)
 // Header version badge — always visible, hover shows the decoded build date/time
 document.addEventListener('DOMContentLoaded',()=>{
@@ -2447,8 +2449,50 @@ function daysIdleLabel(lastDateStr){
 }
 
 // ===== WEEKS =====
-function computeWeekFriThu(ds){if(!ds)return'';const d=new Date(ds),j=new Date(d.getFullYear(),0,1),dy=Math.floor((d-j)/86400000),fri_off=((j.getDay()-5+7)%7);return Math.floor((dy+fri_off)/7)+1;}
-function computeWeekMonSun(ds){if(!ds)return'';const d=new Date(ds),j=new Date(d.getFullYear(),0,1),dy=Math.floor((d-j)/86400000),jd=j.getDay()||7,mo=jd===1?0:(8-jd);return Math.ceil((dy-mo+1)/7)+(mo>0?1:0);}
+// ===== WEEK NUMBERING (continuous across years, from 2026 Wk 1) =====
+// Week numbers keep counting through the new year so a week number is NEVER reused:
+//   Fri-Thu pay weeks: 2026 Wk1 = Thu 1 Jan 2026 alone, Wk2 starts Fri 2 Jan 2026, ... Wk53 ends Thu 31 Dec 2026.
+//   2027 Wk1 (Fri 1 Jan 2027) is therefore week 54. Display adds the year-week, e.g. "Week 54 (2027 Wk 1)".
+// Dates before 2026 keep the legacy per-year formula. 2026 results are identical to the previous formula.
+const WK_DAY=86400000;
+const WK_FRI_ANCHOR=Date.UTC(2026,0,2);   // Fri 2 Jan 2026 = start of week 2
+const WK_MON_ANCHOR=Date.UTC(2026,0,5);   // Mon 5 Jan 2026 = start of Mon-Sun week 2
+function wkUTC(ds){ const m=String(ds||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m?Date.UTC(+m[1],+m[2]-1,+m[3]):NaN; }
+function computeWeekFriThu(ds){
+  if(!ds) return '';
+  const ms=wkUTC(ds);
+  if(!isNaN(ms) && ms>=Date.UTC(2026,0,1)){
+    return ms<WK_FRI_ANCHOR ? 1 : Math.floor((ms-WK_FRI_ANCHOR)/(7*WK_DAY))+2;
+  }
+  const d=new Date(ds),j=new Date(d.getFullYear(),0,1),dy=Math.floor((d-j)/86400000),fri_off=((j.getDay()-5+7)%7);return Math.floor((dy+fri_off)/7)+1;
+}
+function computeWeekMonSun(ds){
+  if(!ds) return '';
+  const ms=wkUTC(ds);
+  if(!isNaN(ms) && ms>=Date.UTC(2026,0,1)){
+    return ms<WK_MON_ANCHOR ? 1 : Math.floor((ms-WK_MON_ANCHOR)/(7*WK_DAY))+2;
+  }
+  const d=new Date(ds),j=new Date(d.getFullYear(),0,1),dy=Math.floor((d-j)/86400000),jd=j.getDay()||7,mo=jd===1?0:(8-jd);return Math.ceil((dy-mo+1)/7)+(mo>0?1:0);
+}
+// Which year does a continuous week number belong to, and what is its week-of-year?
+// Fri-Thu weeks are assigned to the year in which their ENDING Thursday falls (like ISO weeks).
+function weekInfo(n, kind){
+  n=Number(n); if(!n||n<1) return null;
+  let endMs;
+  // Both kinds are assigned by the THURSDAY inside the week (Fri-Thu weeks end on it; Mon-Sun weeks contain it) - same rule as ISO weeks.
+  if(kind==='mon'){ endMs = n<2 ? Date.UTC(2026,0,1) : WK_MON_ANCHOR+(n-2)*7*WK_DAY+3*WK_DAY; }
+  else            { endMs = n<2 ? Date.UTC(2026,0,1) : WK_FRI_ANCHOR+(n-2)*7*WK_DAY+6*WK_DAY; }
+  const e=new Date(endMs), year=e.getUTCFullYear();
+  const doy=Math.round((endMs-Date.UTC(year,0,1))/WK_DAY)+1;
+  return {year, wk:Math.ceil(doy/7)};
+}
+// "Week 54 (2027 Wk 1)" for 2027 onward; plain "Week 12" for 2026 (unchanged look).
+function weekTag(n, kind){
+  const i=weekInfo(n,kind);
+  return (i && i.year>=2027) ? ` (${i.year} Wk ${i.wk})` : '';
+}
+function weekYearOf(n, kind){ const i=weekInfo(n,kind); return i?String(i.year):''; }
+
 
 // ===== CODE GEN =====
 function generateCode(){
@@ -3002,6 +3046,7 @@ function getFiltered(){
   const cl=document.getElementById('filter-client').value;
   const ar=document.getElementById('filter-area').value;
   const wk=document.getElementById('filter-week').value;
+  const yr=(document.getElementById('filter-year')||{}).value||'';
   const dr=document.getElementById('filter-driver').value;
   const en=document.getElementById('filter-entries').value;
   const co=document.getElementById('filter-cutoff').value;
@@ -3009,6 +3054,7 @@ function getFiltered(){
     if(cl&&t.client!==cl)return false;
     if(ar&&t.area!==ar)return false;
     if(wk&&String(t.weekMon)!==wk&&String(t.weekFri)!==wk)return false;
+    if(yr&&String(t.tripStartDate||'').slice(0,4)!==yr)return false;
     if(dr&&t.driver!==dr)return false;
     if(co==='none'&&String(t.cutoff||'').trim())return false;
     if(co==='has'&&!String(t.cutoff||'').trim())return false;
@@ -3144,7 +3190,7 @@ function tripRowHTML(t,i,chevronCell,indent){
     <td class="num-cell fin-only col-pct ${c.pctProfit>=0.3?'positive':c.pctProfit<0?'negative':''}">${pct(c.pctProfit)}</td>
     <td class="remarks-cell col-remarks" title="${(t.genRemarks||'').replace(/"/g,'&quot;')}">${t.genRemarks||''}</td>
     <td class="col-truck" style="font-size:10px;color:var(--text2)">${t.truckType||'—'}</td>
-    <td class="num-cell col-wk" style="color:var(--text3)">W${t.weekMon||'?'}</td>
+    <td class="num-cell col-wk" style="color:var(--text3)" title="${weekTag(t.weekMon,'mon').trim()||('Week '+(t.weekMon||'?'))}">W${t.weekMon||'?'}${weekTag(t.weekMon,'mon')?`<div style="font-size:9px;line-height:1">${weekTag(t.weekMon,'mon').replace(/[()]/g,'').trim()}</div>`:''}</td>
     <td><div class="row-actions"><button class="btn btn-ghost btn-sm" onclick="openEditTrip('${t.id}')">✏️</button><button class="btn btn-ghost btn-sm" title="Add Diesel Entry" onclick="addDieselEntry('${t.id}')">⛽</button><button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="askDelete('${t.id}','trip')">🗑️</button></div></td>
   </tr>`;
 }
@@ -3341,8 +3387,14 @@ function updateFilterOptions(){
   const aEl=document.getElementById('filter-area');const curA=aEl.value;
   aEl.innerHTML='<option value="">All Areas</option>'+areas.map(a=>`<option ${a===curA?'selected':''}>${a}</option>`).join('');
 
+  const yEl=document.getElementById('filter-year');
+  if(yEl){
+    const curY=yEl.value;
+    const years=[...new Set(trips.map(t=>String(t.tripStartDate||'').slice(0,4)).filter(y=>/^\d{4}$/.test(y)))].sort().reverse();
+    yEl.innerHTML='<option value="">All Years</option>'+years.map(y=>`<option value="${y}" ${y===curY?'selected':''}>${y}</option>`).join('');
+  }
   const wEl=document.getElementById('filter-week');const curW=wEl.value;
-  wEl.innerHTML='<option value="">All Weeks</option>'+weeks.map(w=>`<option ${String(w)===curW?'selected':''}>${w}</option>`).join('');
+  wEl.innerHTML='<option value="">All Weeks</option>'+weeks.map(w=>`<option value="${w}" ${String(w)===curW?'selected':''}>${w}${weekTag(w,'mon')}</option>`).join('');
 
   const clEl=document.getElementById('filter-client');const curCl=clEl.value;
   clEl.innerHTML='<option value="">All Clients</option>'+clients.map(c=>`<option ${c===curCl?'selected':''}>${c}</option>`).join('');
@@ -4987,21 +5039,26 @@ function getWeekFriLabel(weekNum, year){
   // Find the date range for a given Fri-Thu week number in the year
   // Scan trips to find actual date range for this week
   const weekTrips = trips.filter(t=>String(t.weekFri)===String(weekNum));
-  if(!weekTrips.length) return `Week ${weekNum}`;
+  if(!weekTrips.length) return `Week ${weekNum}${weekTag(weekNum)}`;
   const dates = weekTrips.map(t=>t.tripStartDate).filter(Boolean).sort();
-  if(!dates.length) return `Week ${weekNum}`;
+  if(!dates.length) return `Week ${weekNum}${weekTag(weekNum)}`;
   const first = new Date(dates[0]+'T00:00:00');
   const last = new Date(dates[dates.length-1]+'T00:00:00');
   const fmt2 = d=>d.toLocaleDateString('en-PH',{month:'short',day:'numeric'});
-  return `Week ${weekNum} (${fmt2(first)} – ${fmt2(last)})`;
+  return `Week ${weekNum}${weekTag(weekNum)} (${fmt2(first)} – ${fmt2(last)})`;
 }
 
+// Week <option>s grouped under a year heading (2027 weeks never mix into 2026's list). Weeks already sorted latest-first.
+function weekOptionsGrouped(weeks,cur){
+  const groups={}, order=[];
+  weeks.forEach(w=>{ const y=weekYearOf(w)||'Other'; if(!groups[y]){groups[y]=[];order.push(y);} groups[y].push(w); });
+  return order.map(y=>`<optgroup label="${y}">`+groups[y].map(w=>`<option value="${w}" ${String(w)===String(cur)?'selected':''}>${getWeekFriLabel(w)}</option>`).join('')+`</optgroup>`).join('');
+}
 function populatePayrollWeeks(){
   const weeks=[...new Set(trips.map(t=>t.weekFri).filter(x=>x||x===0))].sort((a,b)=>b-a); // latest week on top
   const sel=document.getElementById('payroll-week-sel');
   const cur=sel.value;
-  sel.innerHTML='<option value="">— Select Week (Fri–Thu) —</option>'+
-    weeks.map(w=>`<option value="${w}" ${String(w)===String(cur)?'selected':''}>${getWeekFriLabel(w)}</option>`).join('');
+  sel.innerHTML='<option value="">— Select Week (Fri–Thu) —</option>'+weekOptionsGrouped(weeks,cur);
   populateNoTripStaffDropdown();
 }
 
@@ -5020,8 +5077,7 @@ function populateTripHistoryDropdowns(){
   if(!weekSel||!staffSel) return;
   const weeks=[...new Set(trips.map(t=>t.weekFri).filter(x=>x||x===0))].sort((a,b)=>b-a); // latest week on top
   const curWeek=weekSel.value;
-  weekSel.innerHTML='<option value="">— Select Week (Fri–Thu) —</option>'+
-    weeks.map(w=>`<option value="${w}" ${String(w)===String(curWeek)?'selected':''}>${getWeekFriLabel(w)}</option>`).join('');
+  weekSel.innerHTML='<option value="">— Select Week (Fri–Thu) —</option>'+weekOptionsGrouped(weeks,curWeek);
   const curStaff=staffSel.value;
   const eligible=staff.filter(s=>s.position==='DRIVER'||s.position==='HELPER').sort((a,b)=>a.name.localeCompare(b.name));
   staffSel.innerHTML='<option value="">— Select Driver or Helper —</option>'+
@@ -6094,21 +6150,27 @@ function renderOfficePayroll(){
 
 function renderOfficeHistory(s){
   const list=officeSlipsFor(s);
-  if(!list.length) return `<div style="font-size:12px;color:var(--text2);padding:6px 0">No finalized slips yet for 2026.</div>`;
-  let tg=0,td=0,tn=0;
-  const rows=list.map(d=>{
+  if(!list.length) return `<div style="font-size:12px;color:var(--text2);padding:6px 0">No finalized slips yet.</div>`;
+  // Slips are listed newest first; a total row closes each calendar year (by period start) so years never blur together.
+  const rows=[]; let yr=null, tg=0,td=0,tn=0;
+  const flush=()=>{ if(yr===null) return;
+    rows.push(`<tr style="font-weight:700;border-top:2px solid var(--border)"><td>${yr} total</td><td class="num-cell">₱${fmt(tg)}</td><td class="num-cell" style="color:var(--red)">₱${fmt(td)}</td><td class="num-cell" style="color:var(--green)">₱${fmt(tn)}</td><td></td></tr>`);
+    tg=td=tn=0; };
+  list.forEach(d=>{
+    const y=String(d.periodStart||'').slice(0,4)||'?';
+    if(y!==yr){ flush(); yr=y; rows.push(`<tr><td colspan="5" style="font-size:11px;font-weight:700;color:var(--text2);padding-top:8px">${y}</td></tr>`); }
     const t=officeSlipTotals(d); tg+=t.gross; td+=t.ded; tn+=t.net;
-    return `<tr style="cursor:pointer" onclick="openOfficeSlipFor('${s.id}','${d.periodStart}','${d.periodEnd}')" title="Click to open this slip">
+    rows.push(`<tr style="cursor:pointer" onclick="openOfficeSlipFor('${s.id}','${d.periodStart}','${d.periodEnd}')" title="Click to open this slip">
       <td>${fmtDate(d.periodStart)} – ${fmtDate(d.periodEnd)}</td>
       <td class="num-cell">₱${fmt(t.gross)}</td>
       <td class="num-cell" style="color:var(--red);cursor:help" title="${t.tip}">₱${fmt(t.ded)}${t.ded>0?' <span style="font-size:10px;color:var(--text2)">ⓘ</span>':''}</td>
       <td class="num-cell" style="font-weight:600;color:var(--green)">₱${fmt(t.net)}</td>
-      <td style="font-size:11px;color:var(--text2)">${new Date(d.finalizedAt).toLocaleDateString()}</td></tr>`;
-  }).join('');
-  return `<div style="font-size:11px;color:var(--text2);margin:8px 0 4px">2026 payroll history — ${list.length} slip${list.length===1?'':'s'} · hover a deduction for the breakdown</div>
+      <td style="font-size:11px;color:var(--text2)">${new Date(d.finalizedAt).toLocaleDateString()}</td></tr>`);
+  });
+  flush();
+  return `<div style="font-size:11px;color:var(--text2);margin:8px 0 4px">Payroll history — ${list.length} slip${list.length===1?'':'s'} · hover a deduction for the breakdown</div>
     <table class="data-table" style="width:100%;font-size:12px"><thead><tr><th>Period</th><th class="num-cell">Gross</th><th class="num-cell">Deductions</th><th class="num-cell">Net</th><th>Finalized</th></tr></thead>
-    <tbody>${rows}
-    <tr style="font-weight:700;border-top:2px solid var(--border)"><td>2026 total</td><td class="num-cell">₱${fmt(tg)}</td><td class="num-cell" style="color:var(--red)">₱${fmt(td)}</td><td class="num-cell" style="color:var(--green)">₱${fmt(tn)}</td><td></td></tr>
+    <tbody>${rows.join('')}
     </tbody></table>`;
 }
 
@@ -6120,7 +6182,18 @@ function renderOfficeHistory(s){
 //   Trip-paid (drivers/helpers): 13th = (driver trips x driver rate + helper trips x helper rate) / 12
 //   Salaried (office/admin/tech): 13th = standard pay on finalized slips this year / 12
 // ============================================================
-const TM_YEAR=String(new Date().getFullYear());
+let TM_YEAR=String(new Date().getFullYear());
+// Year scoping: 2026 keeps its original storage keys; every other year gets an "@YYYY" suffix so
+// 2027 rates, bonuses and per-person rates start blank instead of inheriting 2026's.
+function tmYK(k){ return TM_YEAR==='2026' ? k : k+'@'+TM_YEAR; }
+function tmRK(r){ return TM_YEAR==='2026' ? r : r+'@'+TM_YEAR; }
+function tmYears(){
+  const ys=new Set([TM_YEAR, String(new Date().getFullYear())]);
+  (trips||[]).forEach(t=>{ const y=String(t.tripStartDate||'').slice(0,4); if(/^\d{4}$/.test(y)) ys.add(y); });
+  Object.values(officeSlips||{}).forEach(d=>{ const y=String(d.periodStart||'').slice(0,4); if(/^\d{4}$/.test(y)) ys.add(y); });
+  return [...ys].sort().reverse();
+}
+function tmSetYear(y){ TM_YEAR=String(y); renderTh13(); }
 function tmStore(){ const s=prGet(PR_KEYS.th13); return {rates:s.rates||{}, bonus:s.bonus||{}, prate:s.prate||{}}; }
 function tmWrite(s){ localStorage.setItem(PR_KEYS.th13, JSON.stringify(s)); scheduleCloudPush(); }
 function mergeThirteenth(cloud){
@@ -6138,7 +6211,7 @@ function mergeThirteenth(cloud){
 }
 function tmBuild(){
   const st=tmStore();
-  const rd=n(st.rates.driver), rh=n(st.rates.helper);
+  const rd=n(st.rates[tmRK('driver')]), rh=n(st.rates[tmRK('helper')]);
   loadOfficeSlips(); loadPayrollSlips();
   const bonusOf=k=>n((st.bonus[k]||{}).amt);
   const byName={}; staff.forEach(s=>{ if(s.name) byName[s.name]=s; });
@@ -6163,16 +6236,20 @@ function tmBuild(){
   // Paid = 13th Month amount typed on a FINALIZED payslip (weekly slips for drivers/helpers)
   const paidWeekly=name=>{
     let amt=0,last='';
-    Object.values(payrollSlips).forEach(d=>{ if(d&&d.finalizedAt&&d.name===name&&n(d.thirteenthMonth)>0){ amt+=n(d.thirteenthMonth); if(String(d.finalizedAt)>last) last=String(d.finalizedAt); } });
+    Object.entries(payrollSlips).forEach(([k,d])=>{
+      if(!(d&&d.finalizedAt&&d.name===name&&n(d.thirteenthMonth)>0)) return;
+      if(weekYearOf(String(k).split('__')[0])!==TM_YEAR) return;   // slip belongs to another year's week
+      amt+=n(d.thirteenthMonth); if(String(d.finalizedAt)>last) last=String(d.finalizedAt);
+    });
     return {amt,date:last.slice(0,10)};
   };
   const tripRows=Object.values(tp).map(p=>{
-    const ov=st.prate[p.key]||{};
+    const ov=st.prate[tmYK(p.key)]||{};
     const hasD=String(ov.d==null?'':ov.d).trim()!=='', hasH=String(ov.h==null?'':ov.h).trim()!=='';
     const erd=hasD?n(ov.d):rd, erh=hasH?n(ov.h):rh;   // person's own rate wins; blank = default
     const drv13=p.drv*erd/12, hlp13=p.hlp*erh/12;
-    return {...p, bkey:'trip:'+p.key, erd, erh, hasD, hasH, ovD:hasD?ov.d:'', ovH:hasH?ov.h:'', drv13, hlp13, th:drv13+hlp13, ref:p.earn/12,
-            bonus:bonusOf('trip:'+p.key), status:p.s?p.s.status:'Not in Staff',
+    return {...p, bkey:tmYK('trip:'+p.key), erd, erh, hasD, hasH, ovD:hasD?ov.d:'', ovH:hasH?ov.h:'', drv13, hlp13, th:drv13+hlp13, ref:p.earn/12,
+            bonus:bonusOf(tmYK('trip:'+p.key)), status:p.s?p.s.status:'Not in Staff',
             paid:paidWeekly(p.name).amt, paidDate:paidWeekly(p.name).date};
   }).sort((a,b)=>b.earn-a.earn || a.name.localeCompare(b.name));
   const salRows=staff.filter(s=>['OFFICE','ADMIN','TECH'].includes(s.position)).map(s=>{
@@ -6180,7 +6257,7 @@ function tmBuild(){
     const base=slips.reduce((a,d)=>a+n(d.standardPay),0);
     const ps=slips.filter(d=>n(d.thirteenthMonth)>0);
     return {key:s.id, name:s.name, s, duty:s.duty||s.position, status:s.status, slips:slips.length,
-            base, th:base/12, bkey:'sal:'+s.id, bonus:bonusOf('sal:'+s.id),
+            base, th:base/12, bkey:tmYK('sal:'+s.id), bonus:bonusOf(tmYK('sal:'+s.id)),
             paid:ps.reduce((a,d)=>a+n(d.thirteenthMonth),0), paidDate:ps.reduce((a,d)=>String(d.finalizedAt)>a?String(d.finalizedAt):a,'').slice(0,10)};
   }).filter(r=>r.slips>0 || r.status!=='Resigned').sort((a,b)=>a.name.localeCompare(b.name));
   const sum=(a,f)=>a.reduce((x,r)=>x+f(r),0);
@@ -6223,11 +6300,11 @@ function tmReportHTML(m,print){
     return `<span style="color:var(--accent,#d68910);font-weight:600">⚠ ${P(r.paid)}</span><div style="font-size:10px;color:var(--text2,#666)">paid ${shortD(r.paidDate)} · figure is now ${P(tot)} (${diff>0?'over':'short'} ${P(Math.abs(diff))})</div>`;
   };
   let h='';
-  h+=`<div style="font-size:12px;color:var(--text2,#666);margin-bottom:10px">Year ${TM_YEAR} · live as of ${new Date().toLocaleString('en-PH')} · updates as trips are entered and office slips are finalized</div>`;
+  h+=`<div style="font-size:12px;color:var(--text2,#666);margin-bottom:10px">${print?'':`<select class="filter-select" onchange="tmSetYear(this.value)" title="Choose the 13th month year" style="margin-right:8px">${tmYears().map(y=>`<option value="${y}" ${y===TM_YEAR?'selected':''}>${y}</option>`).join('')}</select>`}Year ${TM_YEAR} · live as of ${new Date().toLocaleString('en-PH')} · updates as trips are entered and office slips are finalized</div>`;
   h+=`<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:14px;padding:10px 14px;border:1px solid var(--border,#ccc);border-radius:8px;background:var(--bg3,#f6f6f6)">
     <strong style="font-size:13px">Base trip rates</strong>
-    <label style="font-size:12px">Driver rate / trip ${inp('tm-rate-d','data-r="driver"',st.rates.driver)}</label>
-    <label style="font-size:12px">Helper rate / trip ${inp('tm-rate-h','data-r="helper"',st.rates.helper)}</label>
+    <label style="font-size:12px">Driver rate / trip ${inp('tm-rate-d','data-r="'+tmRK('driver')+'"',st.rates[tmRK('driver')])}</label>
+    <label style="font-size:12px">Helper rate / trip ${inp('tm-rate-h','data-r="'+tmRK('helper')+'"',st.rates[tmRK('helper')])}</label>
     <span style="font-size:11px;color:var(--text2,#666)">These are the default rates. A person with a different rate (e.g. merit increase) gets their own rate typed in their row below; blank = default. 13th month = (driver trips × driver rate + helper trips × helper rate) ÷ 12, regardless of what they actually earned.</span>
   </div>`;
   if(!m.rd && !m.rh) h+=`<div style="font-size:12px;color:var(--red,#c00);margin-bottom:10px">Enter the driver and helper trip rates above — the trip-paid 13th month shows ₱0 until you do.</div>`;
@@ -6249,8 +6326,8 @@ function tmReportHTML(m,print){
   m.tripRows.forEach((r,i)=>{
     const own=r.hasD||r.hasH;
     h+=`<tr${own?' style="background:rgba(244,162,97,.14)"':''}><td style="font-weight:600">${dirEsc(r.name)}${own?' <span title="Has own rate" style="font-size:10px;color:var(--accent,#d68910)">● own rate</span>':''}</td><td>${tmBadge(r.status)}</td>
-      <td style="${R}">${r.drv}</td><td style="${R}">${print?P(r.erd):inp('tm-pd-'+i,'data-k="'+dirEsc(r.key)+'" data-f="d"',r.ovD,String(m.rd||0),74)}</td>
-      <td style="${R}">${r.hlp}</td><td style="${R}">${print?P(r.erh):inp('tm-ph-'+i,'data-k="'+dirEsc(r.key)+'" data-f="h"',r.ovH,String(m.rh||0),74)}</td><td style="${R}">${P(r.earn)}</td><td style="${R};color:var(--text2,#666)">${P(r.ref)}</td>
+      <td style="${R}">${r.drv}</td><td style="${R}">${print?P(r.erd):inp('tm-pd-'+i,'data-k="'+dirEsc(tmYK(r.key))+'" data-f="d"',r.ovD,String(m.rd||0),74)}</td>
+      <td style="${R}">${r.hlp}</td><td style="${R}">${print?P(r.erh):inp('tm-ph-'+i,'data-k="'+dirEsc(tmYK(r.key))+'" data-f="h"',r.ovH,String(m.rh||0),74)}</td><td style="${R}">${P(r.earn)}</td><td style="${R};color:var(--text2,#666)">${P(r.ref)}</td>
       <td style="${R};font-weight:600">${P(r.th)}</td><td style="${R}">${inp('tm-bt-'+i,'data-k="'+dirEsc(r.bkey)+'"',(st.bonus[r.bkey]||{}).amt)}</td><td style="${R};font-weight:700">${P(r.th+r.bonus)}</td><td style="${R}">${payCell(r)}</td></tr>`;
   });
   if(!m.tripRows.length) h+=`<tr><td colspan="12" style="color:var(--text2,#666)">No trips recorded for ${TM_YEAR}.</td></tr>`;
