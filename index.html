@@ -1360,7 +1360,7 @@ let currentPage=1;
 const PAGE_SIZE=50;
 
 // ===== APP VERSION =====
-const APP_VERSION = '202612031230'; // + MR/CV group counters saved in the data file (survive archiving). Year rollover prep: continuous week numbers (2027 Wk1 = week 54, shown as '2027 Wk 1'), Year filter on trips, year-grouped payroll week pickers, 13th Month year selector + year-scoped rates/bonus/paid, per-year payroll history totals; neutral titles.
+const APP_VERSION = '202612031300'; // + version-gate fix (currentName was undefined, so the block screen and green Publish button never appeared). + MR/CV group counters saved in the data file (survive archiving). Year rollover prep: continuous week numbers (2027 Wk1 = week 54, shown as '2027 Wk 1'), Year filter on trips, year-grouped payroll week pickers, 13th Month year selector + year-scoped rates/bonus/paid, per-year payroll history totals; neutral titles.
 // prev: '202611142240'; // 13th Month: Paid column + Paid/Still-to-pay cards + CSV download; new Owner-only CA & Bond report tab with critical flags. Earlier: 13th Month: per-person driver/helper rate overrides (blank = default). Earlier: 13th Month & Bonus Report tab (Owner): trip-rate-based 13th month for drivers/helpers + standard-pay-based for office/admin/tech, per-person discretionary bonus, total cost view, print; Staff tab 13th month column. Previous: Payment status dots (matches billing.html's own period logic), fully-paid periods collapse into a summary row (Collapse/Expand all, chevron toggle), dupe UI simplified (EXACT/SIMILAR now small badges, no banner), per-BU client badge colors
 // prev: '202609172000'; // Added DR # and Trip Ticket as toggleable columns (off by default, on in Billing check/Operations presets); DR # added to search (trip ticket was already searchable)
 // Header version badge — always visible, hover shows the decoded build date/time
@@ -1386,6 +1386,7 @@ const ACCESS_CODES = {
   operations: 'ops2026'       // 🧭 trips/staff/fleet/data/payroll, no profit/revenue figures
 };
 let currentRole = null; // 'owner' | 'operations'
+let currentName = '';   // signed-in name from the shared login (shell.js). Was never declared after the shared-login change, which made isDeployAdmin() throw and silently disabled the version gate.
 let pickedRole = 'owner';
 
 function pickRole(role){
@@ -1414,6 +1415,7 @@ function doLogout(){ EM.logoff(); }
 function initRoleGate(){
   const s = EM.guard();
   if(!s) return;
+  currentName = s.name || '';
   setRole(s.role);
   document.getElementById('login-overlay').classList.add('hidden');
 }
