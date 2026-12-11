@@ -88,11 +88,19 @@ tfoot td.plate-cell{text-align:left;padding-left:14px;background:var(--bg3)}
 .free-panel{display:none;max-width:900px;margin:0 auto 6px;background:var(--bg2);border:1px solid #a6e0bb;border-radius:8px;padding:8px 14px;font-size:12px;line-height:1.6}
 .free-panel.open{display:block}
 .free-panel b{color:var(--text2);font-weight:700;margin-right:4px}
-.repair-strip{margin-top:10px;background:#fdecea;border:1px solid #e8a39b;border-radius:8px;padding:8px 14px;font-size:12px;line-height:1.6;color:#7a2a20}
-.repair-strip .rs-title{font-weight:700;margin-right:6px}
-.repair-strip .rs-item{white-space:nowrap}
-.repair-strip .rs-plate{font-family:'DM Mono',monospace;font-weight:500}
-.repair-strip .rs-sep{color:#d99a92;margin:0 6px}
+.repair-pill{cursor:pointer;user-select:none;color:#a03224;background:#fdecea;border-color:#e8a39b}
+.repair-pill:hover{background:#fadad6}
+.repair-pill .rp-over{color:#fff;background:#c0392b;border-radius:8px;padding:0 6px;margin-left:4px;font-size:11px}
+.panels-row{display:flex;justify-content:center;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.panels-row .free-panel{margin:0 0 6px}
+.repair-panel{display:none;flex:1 1 420px;max-width:640px;margin:0 0 6px;background:var(--bg2);border:1px solid #e8a39b;border-radius:8px;padding:8px 14px;font-size:12px;line-height:1.7}
+.repair-panel.open{display:block}
+.repair-panel b{color:var(--text2);font-weight:700;margin-right:4px}
+.repair-panel .rp-plate{font-family:'DM Mono',monospace;cursor:help}
+.repair-panel .rp-overdue{color:#c0392b;font-weight:700}
+.repair-pill .rp-nodate{background:#d4820a}
+.repair-panel .rp-nodate-txt{color:#b9650a;font-weight:700}
+.panels-row .free-panel{flex:1 1 420px;max-width:640px}
 </style>
 </head>
 <body>
@@ -108,11 +116,15 @@ tfoot td.plate-cell{text-align:left;padding-left:14px;background:var(--bg3)}
     <div class="weeklabel" id="week-label">—</div>
   </div>
   <div class="stats-bar">
+    <div class="stat-pill repair-pill" id="repair-pill" onclick="toggleRepair()" title="Click to see trucks" style="display:none">🔧 —</div>
     <div class="stat-pill" id="week-total">0 trips this week</div>
     <div class="stat-pill client-breakdown" id="client-breakdown">—</div>
     <div class="stat-pill free-pill" id="free-pill" onclick="toggleFree()" title="Click to see names">🟢 Free today: —</div>
   </div>
-  <div class="free-panel" id="free-panel"></div>
+  <div class="panels-row">
+    <div class="repair-panel" id="repair-panel"></div>
+    <div class="free-panel" id="free-panel"></div>
+  </div>
   <div class="nav-row">
     <div class="nav">
       <button onclick="shiftWeek(-1)">&larr; Prev</button>
@@ -142,7 +154,6 @@ tfoot td.plate-cell{text-align:left;padding-left:14px;background:var(--bg3)}
       <tfoot><tr id="totals-row"></tr></tfoot>
     </table>
   </div>
-  <div class="repair-strip" id="repair-strip" style="display:none"></div>
   <div class="legend">
     <span><span class="swatch" style="background:var(--c-ccac-bg);border:1px solid var(--c-ccac-bd)"></span>CCAC</span>
     <span><span class="swatch" style="background:var(--c-cmip-bg);border:1px solid var(--c-cmip-bd)"></span>CMIP</span>
@@ -152,7 +163,7 @@ tfoot td.plate-cell{text-align:left;padding-left:14px;background:var(--bg3)}
     <span style="border-left:1px solid var(--border);padding-left:18px;"><span class="swatch" style="border-radius:50%;background:var(--money-bill)"></span>Billing</span>
     <span><span class="swatch" style="border-radius:50%;background:var(--money-budget)"></span>Budget</span>
     <span><span class="swatch" style="border-radius:50%;background:var(--money-expense)"></span>Expenses</span>
-    <span>Auto-refreshes every 60 seconds. Only trucks marked Active in Fleet are shown in the grid; trucks under repair are listed below it.</span>
+    <span>Auto-refreshes every 60 seconds. Only trucks marked Active in Fleet are shown in the grid; trucks under repair or idle are in the red 🔧 pill at the top.</span>
   </div>
 </div>
 
@@ -411,7 +422,7 @@ function renderGrid(){
       segs.push({label:c, count:clientCounts[c], cls: c==='UNSPECIFIED' ? 'client-other' : clientClass(c)});
     }
   });
-  renderRepairStrip();
+  renderRepairPill();
   renderFreeToday();
 
   const breakdownEl = document.getElementById('client-breakdown');
@@ -428,20 +439,50 @@ function shortDay(iso){
 }
 function esc(v){ return String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 
-// One slim line under the grid for trucks marked Under Repair in Fleet — keeps the grid uncluttered.
-// Shows the truck's CURRENT repair status from the Fleet registry (no repair history is stored).
-function renderRepairStrip(){
-  const el=document.getElementById('repair-strip');
-  const list=fleet.filter(isUnderRepair).sort((a,b)=>String(a.plate).localeCompare(String(b.plate)));
-  if(!list.length){ el.style.display='none'; el.innerHTML=''; return; }
-  const items=list.map(f=>{
+// 🔧 pill at the top: trucks Under Repair plus trucks set to any other not-in-use status (Idle, Confiscate-Plate…).
+// Click opens a panel in the same style as "Free today". Shows CURRENT status from the Fleet registry (no history stored).
+function renderRepairPill(){
+  const pill=document.getElementById('repair-pill');
+  const panel=document.getElementById('repair-panel');
+  const todayIso=fmtDate(new Date());
+  const repair=fleet.filter(isUnderRepair);
+  const idle=fleet.filter(f=>{ const st=String(f.status||'').trim().toLowerCase(); return st && st!=='active' && !isUnderRepair(f) && st!=='retired' && st!=='sold'; });
+  if(!repair.length && !idle.length){ pill.style.display='none'; panel.classList.remove('open'); return; }
+  const isOverdue=f=>{ const r=f.repair||{}; return !!(r.returnDate && r.returnDate < todayIso); };
+  const overdue=repair.filter(isOverdue).length;
+  const noDate=repair.filter(f=>!(f.repair||{}).returnDate).length;
+  const flags=[];
+  if(overdue) flags.push(`<span class="rp-over" title="Return date has passed — update in Fleet">${overdue} overdue</span>`);
+  if(noDate) flags.push(`<span class="rp-over rp-nodate" title="No return date set — add one in Fleet">${noDate} no date</span>`);
+  const parts=[];
+  if(repair.length) parts.push(`${repair.length} on repair`);
+  if(idle.length) parts.push(`${idle.length} idle`);
+  pill.style.display='';
+  pill.innerHTML=`🔧 ${parts.join(' · ')}${flags.join('')} <span id="repair-caret">${panel.classList.contains('open')?'▴':'▾'}</span>`;
+  const item=f=>{
     const r=f.repair||{};
-    const bits=[r.severity, r.returnDate?'back '+shortDay(r.returnDate):'no return date'].filter(Boolean).join(', ');
+    let when;
+    if(!r.returnDate) when='<span class="rp-nodate-txt">no return date</span>';
+    else if(isOverdue(f)) when=`<span class="rp-overdue">overdue since ${shortDay(r.returnDate)}</span>`;
+    else when='back '+shortDay(r.returnDate);
     const tip=r.reason?` title="${esc(r.reason)}"`:'';
-    return `<span class="rs-item"${tip}><span class="rs-plate">${esc(f.plate)}</span> — ${esc(bits)}${r.reason?' · '+esc(r.reason):''}</span>`;
-  });
-  el.innerHTML=`<span class="rs-title">🔧 Under repair (${list.length}):</span>`+items.join('<span class="rs-sep">·</span>');
-  el.style.display='';
+    return `<span class="rp-plate"${tip}>${esc(f.plate)}</span> (${when})`;
+  };
+  const byPlate=(a,b)=>String(a.plate).localeCompare(String(b.plate));
+  const sev=x=>String((x.repair||{}).severity||'').toLowerCase();
+  const major=repair.filter(f=>sev(f)==='major').sort(byPlate);
+  const minor=repair.filter(f=>sev(f)!=='major').sort(byPlate);
+  const line=(label,arr,fn)=>arr.length?`<div><b>${label}:</b>${arr.map(fn).join(' · ')}</div>`:'';
+  panel.innerHTML=
+    line('Major repair',major,item)+
+    line('Minor repair',minor,item)+
+    line('Idle / other',idle.slice().sort(byPlate),f=>`<span class="rp-plate">${esc(f.plate)}</span> (${esc(f.status)})`)+
+    `<div style="color:var(--text3);font-size:11px">Hover a plate to see the repair reason. <span class="rp-overdue" style="font-weight:400">Overdue</span> = return date has passed · <span class="rp-nodate-txt" style="font-weight:400">No return date</span> = none set yet. Update these in Fleet: set the date, or mark the truck Active when it is back.</div>`;
+}
+function toggleRepair(){
+  const p=document.getElementById('repair-panel');
+  p.classList.toggle('open');
+  const c=document.getElementById('repair-caret'); if(c) c.textContent=p.classList.contains('open')?'▴':'▾';
 }
 
 // "Free today" pill: Active trucks (not under repair) and Active drivers/helpers with no trip starting today.
