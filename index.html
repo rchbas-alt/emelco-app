@@ -951,7 +951,7 @@ body.role-operations .fin-only{display:none!important}
       <div class="form-grid form-grid-4">
         <div class="form-group"><label class="form-label">Code <span class="tag tag-info">AUTO</span></label><input type="text" class="form-input readonly" id="f-code" readonly placeholder="Auto-generated"></div>
         <div class="form-group"><label class="form-label">Dispatched Date <span class="required">*</span></label><input type="date" class="form-input" id="f-dispatched" oninput="generateCode()"></div>
-        <div class="form-group"><label class="form-label">Trip Start Date <span class="required">*</span></label><input type="date" class="form-input" id="f-tripstart" oninput="generateCode();computeWeek()"></div>
+        <div class="form-group"><label class="form-label">Trip Start Date <span class="required">*</span></label><input type="date" class="form-input" id="f-tripstart" oninput="generateCode();computeWeek();refreshAvailability()"></div>
         <div class="form-group"><label class="form-label">Cut-Off Date</label><input type="text" class="form-input" id="f-cutoff" list="dl-cutoff" placeholder="JAN.01-10,2026" autocomplete="off"><datalist id="dl-cutoff"></datalist></div>
       </div>
       <div class="form-grid form-grid-4" style="margin-top:10px">
@@ -988,18 +988,13 @@ body.role-operations .fin-only{display:none!important}
     <div class="form-section">
       <div class="section-title">Crew & Vehicle <span>INFO</span></div>
       <div class="form-grid form-grid-4">
-        <div class="form-group"><label class="form-label">Driver <span class="required">*</span></label><select class="form-select" id="f-driver" onchange="generateCode();checkRoleDuplicates()"><option value="">— Select Driver —</option></select></div>
-        <div class="form-group"><label class="form-label">Helper 1</label><select class="form-select" id="f-h1" onchange="checkRoleDuplicates()"><option value="">— None —</option></select></div>
-        <div class="form-group"><label class="form-label">Helper 2</label><select class="form-select" id="f-h2" onchange="checkRoleDuplicates()"><option value="">— None —</option></select></div>
-        <div class="form-group"><label class="form-label">Plate <span class="required">*</span></label><select class="form-select" id="f-plate" onchange="generateCode();lookupTruckType()"><option value="">— Select —</option></select></div>
-        <div class="form-group" style="display:flex;align-items:flex-end;gap:8px">
-          <label class="form-label" style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:0">
-            <input type="checkbox" id="f-fwd-flag" style="width:16px;height:16px">
-            <span>FWD</span>
-          </label>
-          <span class="form-hint" style="margin:0">Forward-type assignment (higher rate)</span>
-        </div>
+        <div class="form-group"><label class="form-label">Driver <span class="required">*</span></label><select class="form-select" id="f-driver" onchange="generateCode();checkRoleDuplicates();checkAvailabilityWarn()"><option value="">— Select Driver —</option></select></div>
+        <div class="form-group"><label class="form-label">Helper 1</label><select class="form-select" id="f-h1" onchange="checkRoleDuplicates();checkAvailabilityWarn()"><option value="">— None —</option></select></div>
+        <div class="form-group"><label class="form-label">Helper 2</label><select class="form-select" id="f-h2" onchange="checkRoleDuplicates();checkAvailabilityWarn()"><option value="">— None —</option></select></div>
+        <div class="form-group"><div class="form-label" style="display:flex;align-items:center;justify-content:space-between;gap:6px"><span>Plate <span class="required">*</span></span><label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer" title="Forward-type assignment (higher rate)"><input type="checkbox" id="f-fwd-flag" style="width:14px;height:14px;margin:0">FWD</label></div><select class="form-select" id="f-plate" onchange="generateCode();lookupTruckType();checkAvailabilityWarn()"><option value="">— Select —</option></select></div>
       </div>
+      <div id="f-avail-hint" class="form-hint" style="margin-top:6px">🟢 Available · 🟠 Already on a trip that day · 🔴 Under repair · ⚪ Idle — based on the Trip Start Date. FWD (next to Plate) = forward-type assignment, higher rate.</div>
+      <div id="f-avail-warn" style="display:none;margin-top:8px;padding:8px 12px;border-radius:8px;font-size:12px;line-height:1.5"></div>
       <div class="form-grid form-grid-4" style="margin-top:10px">
         <div class="form-group" style="grid-column:span 4">
           <label class="form-label" style="display:flex;align-items:center;gap:6px;cursor:pointer">
@@ -1360,7 +1355,7 @@ let currentPage=1;
 const PAGE_SIZE=50;
 
 // ===== APP VERSION =====
-const APP_VERSION = '202612031300'; // + version-gate fix (currentName was undefined, so the block screen and green Publish button never appeared). + MR/CV group counters saved in the data file (survive archiving). Year rollover prep: continuous week numbers (2027 Wk1 = week 54, shown as '2027 Wk 1'), Year filter on trips, year-grouped payroll week pickers, 13th Month year selector + year-scoped rates/bonus/paid, per-year payroll history totals; neutral titles.
+const APP_VERSION = '202612111930'; // Trip form availability: plate/driver/helper lists grouped 🟢 available / 🟠 already on a trip that day / 🔴 under repair, with a warning box (never blocks save). Previous: + version-gate fix (currentName was undefined, so the block screen and green Publish button never appeared). + MR/CV group counters saved in the data file (survive archiving). Year rollover prep: continuous week numbers (2027 Wk1 = week 54, shown as '2027 Wk 1'), Year filter on trips, year-grouped payroll week pickers, 13th Month year selector + year-scoped rates/bonus/paid, per-year payroll history totals; neutral titles.
 // prev: '202611142240'; // 13th Month: Paid column + Paid/Still-to-pay cards + CSV download; new Owner-only CA & Bond report tab with critical flags. Earlier: 13th Month: per-person driver/helper rate overrides (blank = default). Earlier: 13th Month & Bonus Report tab (Owner): trip-rate-based 13th month for drivers/helpers + standard-pay-based for office/admin/tech, per-person discretionary bonus, total cost view, print; Staff tab 13th month column. Previous: Payment status dots (matches billing.html's own period logic), fully-paid periods collapse into a summary row (Collapse/Expand all, chevron toggle), dupe UI simplified (EXACT/SIMILAR now small badges, no banner), per-BU client badge colors
 // prev: '202609172000'; // Added DR # and Trip Ticket as toggleable columns (off by default, on in Billing check/Operations presets); DR # added to search (trip ticket was already searchable)
 // Header version badge — always visible, hover shows the decoded build date/time
@@ -1795,7 +1790,7 @@ async function fetchFleetRegistry(){
     const data = JSON.parse(text);
     const trucks = data.trucks || [];
     if(!trucks.length) return; // don't replace a working local list with an empty one
-    fleetRegistryPlates = trucks.map(t=>({ plate:t.plate, type:t.type||'', status:t.status||'Active' }));
+    fleetRegistryPlates = trucks.map(t=>({ plate:t.plate, type:t.type||'', status:t.status||'Active', repair:t.repair||null }));
     try{ renderFleet(); populatePlateDropdown(); }catch(e){ console.warn('re-render after registry load failed', e); }
   }catch(e){ console.warn('fleet.html registry fetch failed — plate dropdown uses local fleet array instead:', e.message); }
 }
@@ -2551,27 +2546,102 @@ function populateStaffDropdowns(){
   const h1El=document.getElementById('f-h1');
   const h2El=document.getElementById('f-h2');
   const curDrv=dEl.value,curH1=h1El.value,curH2=h2El.value;
+  // Availability: people already on another trip on the chosen Trip Start Date go to their own 🟠 group.
+  const date=availDate();
+  const busy=busyOnDate(date).people;
+  const isBusy=p=>!!busy[p.name];
+  const busyTxt=p=>' — on '+busy[p.name].join(', ');
+  const opt=(p,txt,color,sel)=>`<option value="${p.name}" ${color?`style="color:${color}"`:''} ${sel&&p.name===sel?'selected':''}>${txt}</option>`;
+  const GREY='#9099b0', ORANGE='#b9650a';
 
-  // Active/idle divider helpers for driver dropdown
-  const activeDrvs=drivers.filter(d=>d.status==='Active');
-  const idleDrvs=drivers.filter(d=>d.status!=='Active');
+  // Driver dropdown (no headings — the icon says it all): 🟢 free → 🟠 on a trip that day → ⚪ idle
+  const activeDrvs=drivers.filter(d=>d.status==='Active'&&!isBusy(d));
+  const busyDrvs=drivers.filter(isBusy);
+  const idleDrvs=drivers.filter(d=>d.status!=='Active'&&!isBusy(d));
   dEl.innerHTML='<option value="">— Select Driver —</option>'+
-    activeDrvs.map(d=>`<option value="${d.name}" ${d.name===curDrv?'selected':''}>${d.name}</option>`).join('')+
-    (idleDrvs.length?'<option disabled>— Idle —</option>'+idleDrvs.map(d=>`<option value="${d.name}" ${d.name===curDrv?'selected':''}>${d.name} (idle)</option>`).join(''):'');
+    activeDrvs.map(d=>opt(d,'🟢 '+d.name,'',curDrv)).join('')+
+    busyDrvs.map(d=>opt(d,'🟠 '+d.name+busyTxt(d),ORANGE,curDrv)).join('')+
+    idleDrvs.map(d=>opt(d,'⚪ '+d.name+' (idle)',GREY,curDrv)).join('');
 
-  // Helper dropdown: Active H → Active D → Idle H → Idle D
-  const activeHlp=helpers.filter(h=>h.status==='Active');
-  const idleHlp=helpers.filter(h=>h.status!=='Active');
-  const activeDrvAsHlp=drivers.filter(d=>d.status==='Active');
-  const idleDrvAsHlp=drivers.filter(d=>d.status!=='Active');
+  // Helper dropdown: 🟢 helpers → 🟢 drivers (D) → 🟠 busy → ⚪ idle helpers → ⚪ idle drivers
+  const activeHlp=helpers.filter(h=>h.status==='Active'&&!isBusy(h));
+  const idleHlp=helpers.filter(h=>h.status!=='Active'&&!isBusy(h));
+  const activeDrvAsHlp=drivers.filter(d=>d.status==='Active'&&!isBusy(d));
+  const idleDrvAsHlp=drivers.filter(d=>d.status!=='Active'&&!isBusy(d));
+  const busyHlp=helpers.filter(isBusy).concat(drivers.filter(isBusy));
   const hlpOpts='<option value="">— None —</option>'+
-    activeHlp.map(h=>`<option value="${h.name}">${h.name}</option>`).join('')+
-    (activeDrvAsHlp.length?'<option disabled>— Drivers (can assist) —</option>'+activeDrvAsHlp.map(d=>`<option value="${d.name}">${d.name} (D)</option>`).join(''):'')+
-    (idleHlp.length?'<option disabled>— Idle Helpers —</option>'+idleHlp.map(h=>`<option value="${h.name}">${h.name} (idle)</option>`).join(''):'')+
-    (idleDrvAsHlp.length?'<option disabled>— Idle Drivers —</option>'+idleDrvAsHlp.map(d=>`<option value="${d.name}">${d.name} (D-idle)</option>`).join(''):'');
+    activeHlp.map(h=>opt(h,'🟢 '+h.name,'')).join('')+
+    activeDrvAsHlp.map(d=>opt(d,'🟢 '+d.name+' (D)','')).join('')+
+    busyHlp.map(h=>opt(h,'🟠 '+h.name+(h.position==='DRIVER'?' (D)':'')+busyTxt(h),ORANGE)).join('')+
+    idleHlp.map(h=>opt(h,'⚪ '+h.name+' (idle)',GREY)).join('')+
+    idleDrvAsHlp.map(d=>opt(d,'⚪ '+d.name+' (D-idle)',GREY)).join('');
   h1El.innerHTML=hlpOpts; h2El.innerHTML=hlpOpts;
-  if(curH1) h1El.value=curH1; if(curH2) h2El.value=curH2;
+  ensureStaffOption(dEl,curDrv); ensureStaffOption(h1El,curH1); ensureStaffOption(h2El,curH2);
+  if(curDrv) dEl.value=curDrv; if(curH1) h1El.value=curH1; if(curH2) h2El.value=curH2;
   populateNoTripStaffDropdown();
+}
+// A name already on a trip (e.g. someone since Resigned) must stay selectable so it isn't lost on save.
+function ensureStaffOption(el,name){
+  if(!el||!name) return;
+  if(Array.from(el.options).some(o=>o.value===name)) return;
+  const o=document.createElement('option'); o.value=name; o.textContent=name+' (not in active list)';
+  el.appendChild(o);
+}
+
+// ===== AVAILABILITY CHECK (trip form) =====
+// Display-only: reads trips + Fleet registry, never writes anything. Busy/repair choices stay selectable (warning, not block).
+function availDate(){ const el=document.getElementById('f-tripstart'); return el?el.value:''; }
+function busyOnDate(date){
+  const plates={}, people={};
+  if(!date) return {plates,people};
+  trips.forEach(t=>{
+    if(t.id===editingId || t.tripStartDate!==date) return;
+    const where=t.area||'trip';
+    if(t.plate) (plates[t.plate]=plates[t.plate]||[]).push(where);
+    [t.driver,t.h1,t.h2].forEach(p=>{ if(p) (people[p]=people[p]||[]).push(t.plate||where); });
+  });
+  Object.keys(people).forEach(k=>people[k]=[...new Set(people[k])]);
+  return {plates,people};
+}
+function fmtShortDay(iso){
+  if(!iso) return '';
+  const d=new Date(iso+'T00:00:00'); if(isNaN(d)) return iso;
+  return d.getDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
+}
+function truckRepairInfo(plate){
+  const tk=(fleetRegistryPlates||[]).find(t=>t.plate===plate)||fleet.find(t=>t.plate===plate);
+  if(!tk) return null;
+  if(!String(tk.status||'').toLowerCase().startsWith('under repair')) return null;
+  const r=tk.repair||{};
+  const bits=[r.severity, r.returnDate?'back '+fmtShortDay(r.returnDate):''].filter(Boolean);
+  return {label: bits.length?bits.join(', '):'no return date', reason:r.reason||''};
+}
+function checkAvailabilityWarn(){
+  const box=document.getElementById('f-avail-warn');
+  if(!box) return;
+  const date=availDate();
+  const busy=busyOnDate(date);
+  const msgs=[]; let worst='';
+  const tint=(id,level)=>{ const el=document.getElementById(id); if(el) el.style.backgroundColor = level==='red'?'#fdecea':level==='orange'?'#fff4e1':''; };
+  const plate=document.getElementById('f-plate').value;
+  let plateLevel='';
+  const rep=plate?truckRepairInfo(plate):null;
+  if(rep){ msgs.push(`🔴 <b>${plate}</b> is under repair (${rep.label})${rep.reason?' — '+rep.reason:''}`); plateLevel='red'; worst='red'; }
+  if(plate && busy.plates[plate]){ msgs.push(`🟠 <b>${plate}</b> is already on a trip on ${fmtShortDay(date)} (${busy.plates[plate].join(', ')})`); if(!plateLevel) plateLevel='orange'; if(!worst) worst='orange'; }
+  tint('f-plate',plateLevel);
+  ['f-driver','f-h1','f-h2'].forEach(id=>{
+    const name=document.getElementById(id).value;
+    if(name && busy.people[name]){ msgs.push(`🟠 <b>${name}</b> is already on ${busy.people[name].join(', ')} on ${fmtShortDay(date)}`); tint(id,'orange'); if(!worst) worst='orange'; }
+    else tint(id,'');
+  });
+  if(!msgs.length){ box.style.display='none'; box.innerHTML=''; return; }
+  box.style.display='';
+  box.style.background = worst==='red'?'#fdecea':'#fff4e1';
+  box.style.border = '1px solid '+(worst==='red'?'#e8a39b':'#f0c060');
+  box.innerHTML = msgs.join('<br>')+'<div style="color:var(--text2);margin-top:4px">You can still save — this is only a warning.</div>';
+}
+function refreshAvailability(){
+  try{ populateStaffDropdowns(); populatePlateDropdown(); checkAvailabilityWarn(); }catch(e){ console.warn('availability refresh failed',e); }
 }
 
 function checkRoleDuplicates(){
@@ -2598,15 +2668,26 @@ function populatePlateDropdown(){
   // fall back to this app's own local `fleet` array otherwise — populatePlateDropdown never
   // breaks even if fleet.html's file is unreachable or empty.
   const source = (fleetRegistryPlates && fleetRegistryPlates.length) ? fleetRegistryPlates : fleet;
-  el.innerHTML='<option value="">— Select —</option>'+source.filter(t=>{
+  const date=availDate();
+  const busy=busyOnDate(date).plates;
+  const groups={avail:[],busy:[],repair:[],idle:[],other:[]};
+  source.filter(t=>{
     const st=String(t.status||'').toLowerCase();
     return st!=='sold' && st!=='retired';
-  }).map(t=>{
+  }).slice().sort((a,b)=>String(a.plate).localeCompare(String(b.plate))).forEach(t=>{
     const st=String(t.status||'').toLowerCase();
-    const label = st==='idle' ? ' (idle)' : st.startsWith('under repair') ? ' (under repair)' : '';
     const type = t.type ? ` — ${t.type}` : '';
-    return `<option value="${t.plate}" ${t.plate===cur?'selected':''}>${t.plate}${type}${label}</option>`;
-  }).join('');
+    const sel = t.plate===cur?'selected':'';
+    const rep = truckRepairInfo(t.plate);
+    if(rep){ groups.repair.push(`<option value="${t.plate}" style="color:#c0392b" ${sel}>🔴 ${t.plate}${type} — under repair (${rep.label})</option>`); return; }
+    if(busy[t.plate]){ groups.busy.push(`<option value="${t.plate}" style="color:#b9650a" ${sel}>🟠 ${t.plate}${type} — on trip (${busy[t.plate].join(', ')})</option>`); return; }
+    if(st==='active'){ groups.avail.push(`<option value="${t.plate}" ${sel}>🟢 ${t.plate}${type}</option>`); return; }
+    if(st==='idle'){ groups.idle.push(`<option value="${t.plate}" style="color:#9099b0" ${sel}>⚪ ${t.plate}${type} (idle)</option>`); return; }
+    groups.other.push(`<option value="${t.plate}" style="color:#9099b0" ${sel}>⚪ ${t.plate}${type} (${t.status})</option>`);
+  });
+  // No headings — order + icon say it all: 🟢 free → 🟠 on a trip that day → 🔴 under repair → ⚪ idle/other
+  el.innerHTML='<option value="">— Select —</option>'+
+    groups.avail.join('')+groups.busy.join('')+groups.repair.join('')+groups.idle.join('')+groups.other.join('');
   ensurePlateOption(cur);
   if(cur) el.value=cur;
 }
@@ -2933,6 +3014,7 @@ function openNewTrip(){
   document.getElementById('f-dispatched').value=today;
   document.getElementById('f-tripstart').value=today;
   computeWeek();
+  refreshAvailability();
   document.getElementById('modal-title').textContent='New Trip Entry';
   document.getElementById('modal-subtitle').textContent='Formula fields update as you type';
   document.getElementById('trip-modal').classList.add('open');
@@ -2943,6 +3025,7 @@ function openEditTrip(id){
   fillForm(t);
   loadDieselRows(t);
   loadDropRows(t);
+  refreshAvailability();
   document.getElementById('modal-title').textContent='Edit Trip';
   document.getElementById('modal-subtitle').textContent='Code: '+t.code;
   document.getElementById('trip-modal').classList.add('open');

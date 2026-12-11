@@ -83,6 +83,16 @@ tfoot td.plate-cell{text-align:left;padding-left:14px;background:var(--bg3)}
 #daily-totals-row .day-line2 .d-exp.pending{color:var(--text3);font-weight:400}
 #daily-totals-row .d-sep{color:var(--text2);font-weight:400}
 #daily-totals-row .day-status{font-size:8.5px;color:var(--text3);margin-top:2px;font-weight:400}
+.free-pill{cursor:pointer;user-select:none;color:#1a7a45;background:#e8f7ee;border-color:#a6e0bb}
+.free-pill:hover{background:#d9f2e3}
+.free-panel{display:none;max-width:900px;margin:0 auto 6px;background:var(--bg2);border:1px solid #a6e0bb;border-radius:8px;padding:8px 14px;font-size:12px;line-height:1.6}
+.free-panel.open{display:block}
+.free-panel b{color:var(--text2);font-weight:700;margin-right:4px}
+.repair-strip{margin-top:10px;background:#fdecea;border:1px solid #e8a39b;border-radius:8px;padding:8px 14px;font-size:12px;line-height:1.6;color:#7a2a20}
+.repair-strip .rs-title{font-weight:700;margin-right:6px}
+.repair-strip .rs-item{white-space:nowrap}
+.repair-strip .rs-plate{font-family:'DM Mono',monospace;font-weight:500}
+.repair-strip .rs-sep{color:#d99a92;margin:0 6px}
 </style>
 </head>
 <body>
@@ -100,7 +110,9 @@ tfoot td.plate-cell{text-align:left;padding-left:14px;background:var(--bg3)}
   <div class="stats-bar">
     <div class="stat-pill" id="week-total">0 trips this week</div>
     <div class="stat-pill client-breakdown" id="client-breakdown">—</div>
+    <div class="stat-pill free-pill" id="free-pill" onclick="toggleFree()" title="Click to see names">🟢 Free today: —</div>
   </div>
+  <div class="free-panel" id="free-panel"></div>
   <div class="nav-row">
     <div class="nav">
       <button onclick="shiftWeek(-1)">&larr; Prev</button>
@@ -130,6 +142,7 @@ tfoot td.plate-cell{text-align:left;padding-left:14px;background:var(--bg3)}
       <tfoot><tr id="totals-row"></tr></tfoot>
     </table>
   </div>
+  <div class="repair-strip" id="repair-strip" style="display:none"></div>
   <div class="legend">
     <span><span class="swatch" style="background:var(--c-ccac-bg);border:1px solid var(--c-ccac-bd)"></span>CCAC</span>
     <span><span class="swatch" style="background:var(--c-cmip-bg);border:1px solid var(--c-cmip-bd)"></span>CMIP</span>
@@ -139,7 +152,7 @@ tfoot td.plate-cell{text-align:left;padding-left:14px;background:var(--bg3)}
     <span style="border-left:1px solid var(--border);padding-left:18px;"><span class="swatch" style="border-radius:50%;background:var(--money-bill)"></span>Billing</span>
     <span><span class="swatch" style="border-radius:50%;background:var(--money-budget)"></span>Budget</span>
     <span><span class="swatch" style="border-radius:50%;background:var(--money-expense)"></span>Expenses</span>
-    <span>Auto-refreshes every 60 seconds. Only trucks marked Active in Fleet are shown.</span>
+    <span>Auto-refreshes every 60 seconds. Only trucks marked Active in Fleet are shown in the grid; trucks under repair are listed below it.</span>
   </div>
 </div>
 
@@ -151,6 +164,7 @@ const FLEET_FILE = 'emelco_fleet_2026.json';
 
 let trips = [];
 let fleet = [];
+let staff = [];
 let weekStart = startOfWeek(new Date());
 
 function startOfWeek(d){
@@ -226,6 +240,7 @@ async function loadData(manual){
   try{
     const content = await ghGetJson(GH_FILE);
     trips = content.trips || [];
+    staff = content.staff || [];
     // Truck list: Fleet registry (emelco_fleet_2026.json) is the source of truth.
     // Falls back to the older fleet list inside emelco_data.json if the registry can't be loaded.
     let usedRegistry = false;
@@ -396,10 +411,63 @@ function renderGrid(){
       segs.push({label:c, count:clientCounts[c], cls: c==='UNSPECIFIED' ? 'client-other' : clientClass(c)});
     }
   });
+  renderRepairStrip();
+  renderFreeToday();
+
   const breakdownEl = document.getElementById('client-breakdown');
   breakdownEl.innerHTML = segs.length
     ? segs.map(s => `<span class="seg"><span class="dot ${s.cls}"></span>${s.label}: ${s.count}</span>`).join('')
     : 'No trips this week';
+}
+
+function isUnderRepair(f){ return String(f.status||'').trim().toLowerCase().startsWith('under repair'); }
+function shortDay(iso){
+  if(!iso) return '';
+  const d=new Date(iso+'T00:00:00'); if(isNaN(d)) return iso;
+  return d.getDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
+}
+function esc(v){ return String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+// One slim line under the grid for trucks marked Under Repair in Fleet — keeps the grid uncluttered.
+// Shows the truck's CURRENT repair status from the Fleet registry (no repair history is stored).
+function renderRepairStrip(){
+  const el=document.getElementById('repair-strip');
+  const list=fleet.filter(isUnderRepair).sort((a,b)=>String(a.plate).localeCompare(String(b.plate)));
+  if(!list.length){ el.style.display='none'; el.innerHTML=''; return; }
+  const items=list.map(f=>{
+    const r=f.repair||{};
+    const bits=[r.severity, r.returnDate?'back '+shortDay(r.returnDate):'no return date'].filter(Boolean).join(', ');
+    const tip=r.reason?` title="${esc(r.reason)}"`:'';
+    return `<span class="rs-item"${tip}><span class="rs-plate">${esc(f.plate)}</span> — ${esc(bits)}${r.reason?' · '+esc(r.reason):''}</span>`;
+  });
+  el.innerHTML=`<span class="rs-title">🔧 Under repair (${list.length}):</span>`+items.join('<span class="rs-sep">·</span>');
+  el.style.display='';
+}
+
+// "Free today" pill: Active trucks (not under repair) and Active drivers/helpers with no trip starting today.
+// Always about today, whichever week is on screen.
+function renderFreeToday(){
+  const todayIso=fmtDate(new Date());
+  const todays=trips.filter(t=>t.tripStartDate===todayIso);
+  const busyPlates=new Set(todays.map(t=>t.plate).filter(Boolean));
+  const busyPeople=new Set(todays.flatMap(t=>[t.driver,t.h1,t.h2]).filter(Boolean));
+  const freeTrucks=fleet.filter(f=>String(f.status||'').trim().toLowerCase()==='active' && !busyPlates.has(f.plate))
+    .map(f=>f.plate).sort();
+  const activeStaff=staff.filter(p=>p.status==='Active' && !busyPeople.has(p.name));
+  const freeDrivers=activeStaff.filter(p=>p.position==='DRIVER').map(p=>p.name).sort();
+  const freeHelpers=activeStaff.filter(p=>p.position==='HELPER').map(p=>p.name).sort();
+  const pl=(n,w)=>n+' '+w+(n===1?'':'s');
+  document.getElementById('free-pill').innerHTML=
+    `🟢 Free today: ${pl(freeTrucks.length,'truck')} · ${pl(freeDrivers.length,'driver')} · ${pl(freeHelpers.length,'helper')} <span id="free-caret">${document.getElementById('free-panel').classList.contains('open')?'▴':'▾'}</span>`;
+  const line=(label,arr,mono)=>`<div><b>${label}:</b>${arr.length?arr.map(x=>mono?`<span style="font-family:'DM Mono',monospace">${esc(x)}</span>`:esc(x)).join(' · '):'<span style="color:var(--text3)">none</span>'}</div>`;
+  document.getElementById('free-panel').innerHTML=
+    line('Trucks',freeTrucks,true)+line('Drivers',freeDrivers)+line('Helpers',freeHelpers)+
+    `<div style="color:var(--text3);font-size:11px">Free = Active and no trip starting today (${shortDay(todayIso)}). Trucks under repair are not counted.</div>`;
+}
+function toggleFree(){
+  const p=document.getElementById('free-panel');
+  p.classList.toggle('open');
+  const c=document.getElementById('free-caret'); if(c) c.textContent=p.classList.contains('open')?'▴':'▾';
 }
 
 function shiftWeek(dir){
