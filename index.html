@@ -1355,7 +1355,7 @@ let currentPage=1;
 const PAGE_SIZE=50;
 
 // ===== APP VERSION =====
-const APP_VERSION = '202612121330'; // Year-end settlement: 13th month, Bond (+return %) and bonus against CA; Apply to payslip
+const APP_VERSION = '202612121400'; // Year-rollover safety: dates use Philippine local time (not UTC, which was 8h behind before 8am); a save clash now merges both people's changes instead of losing one. Previous: '202612121340' Year-end settlement: 13th month, Bond (+return %) and bonus against CA; Apply to payslip
 // prev: '202612111930'; Trip form availability: plate/driver/helper lists grouped 🟢 available / 🟠 already on a trip that day / 🔴 under repair, with a warning box (never blocks save). Previous: + version-gate fix (currentName was undefined, so the block screen and green Publish button never appeared). + MR/CV group counters saved in the data file (survive archiving). Year rollover prep: continuous week numbers (2027 Wk1 = week 54, shown as '2027 Wk 1'), Year filter on trips, year-grouped payroll week pickers, 13th Month year selector + year-scoped rates/bonus/paid, per-year payroll history totals; neutral titles.
 // prev: '202611142240'; // 13th Month: Paid column + Paid/Still-to-pay cards + CSV download; new Owner-only CA & Bond report tab with critical flags. Earlier: 13th Month: per-person driver/helper rate overrides (blank = default). Earlier: 13th Month & Bonus Report tab (Owner): trip-rate-based 13th month for drivers/helpers + standard-pay-based for office/admin/tech, per-person discretionary bonus, total cost view, print; Staff tab 13th month column. Previous: Payment status dots (matches billing.html's own period logic), fully-paid periods collapse into a summary row (Collapse/Expand all, chevron toggle), dupe UI simplified (EXACT/SIMILAR now small badges, no banner), per-BU client badge colors
 // prev: '202609172000'; // Added DR # and Trip Ticket as toggleable columns (off by default, on in Billing check/Operations presets); DR # added to search (trip ticket was already searchable)
@@ -1607,7 +1607,7 @@ async function savePayrollToCloud(retrying){
 const SNAP_MONTH_KEY='emelco_payroll_snap_month';
 async function maybeMonthlySnapshot(content){
   try{
-    const ym=new Date().toISOString().slice(0,7); // e.g. "2026-07"
+    const ym=localISO(new Date()).slice(0,7); // e.g. "2026-07" (Philippine/local month)
     if(localStorage.getItem(SNAP_MONTH_KEY)===ym) return; // already done this month
     const snapApi=`${PROXY_URL}/contents/backups/payroll_${ym}.json`;
     const hdrs={ 'X-Proxy-Auth': PROXY_SECRET, Accept:'application/vnd.github.v3+json' };
@@ -1667,7 +1667,7 @@ function parseCutoff(raw){
   if(end<start) return null;
   return {start,end,label:s};
 }
-function todayISO(){ return new Date().toISOString().slice(0,10); }
+function todayISO(){ return localISO(new Date()); }
 function daysBetween(a,b){ return Math.round((new Date(b)-new Date(a))/86400000); }
 function addDays(iso,d){ const t=new Date(iso); t.setDate(t.getDate()+d); return t.toISOString().slice(0,10); }
 function entryDueDate(e){ return e.submitted?addDays(e.submitted,Number(e.dueDays)||30):''; }
@@ -1797,6 +1797,59 @@ async function fetchFleetRegistry(){
   }catch(e){ console.warn('fleet.html registry fetch failed — plate dropdown uses local fleet array instead:', e.message); }
 }
 
+// ===== SAFE MERGE (two people saving at the same time) =====
+// syncBase remembers each trip/staff/truck exactly as it was at the last cloud load or save.
+// Anything that differs from it now is THIS device's unsaved change. When the cloud copy has moved on
+// (someone else saved), we take the cloud copy and re-apply only our own changes on top, by id —
+// so neither person's edit is lost. Records nobody touched always come from the cloud.
+let syncBase={trips:new Map(),staff:new Map(),fleet:new Map()};
+function syncKey(kind,x){ return JSON.stringify(kind==='trips'?slimTripForCloud(x):x); }
+function syncMapOf(kind,arr){ const m=new Map(); (arr||[]).forEach(x=>{ if(x&&x.id) m.set(x.id,syncKey(kind,x)); }); return m; }
+function snapSyncBase(src){ src=src||{trips,staff,fleet}; syncBase={trips:syncMapOf('trips',src.trips),staff:syncMapOf('staff',src.staff),fleet:syncMapOf('fleet',src.fleet)}; }
+// Normalise a freshly downloaded file the same way the app does on load, so untouched records compare equal.
+function prepCloudContent(content){
+  content.trips=content.trips||[]; content.staff=content.staff||[]; content.fleet=content.fleet||[];
+  content.trips.forEach(t=>{ if(t.cutoff) t.cutoff=normalizeCutoff(t.cutoff); migrateTrip(t); });
+  return content;
+}
+// Cloud copy + this device's own changes. Returns the merged lists and how many local changes were kept.
+function mergeLocalOntoCloud(content){
+  const out={changes:0};
+  [['trips',trips],['staff',staff],['fleet',fleet]].forEach(([k,local])=>{
+    const base=syncBase[k], cloud=(content[k]||[]).slice();
+    const localIds=new Set((local||[]).filter(x=>x&&x.id).map(x=>x.id));
+    const changed=(local||[]).filter(x=>x&&x.id&&base.get(x.id)!==syncKey(k,x));
+    const deleted=[...base.keys()].filter(id=>!localIds.has(id));
+    if(changed.length||deleted.length){
+      const idx=new Map(cloud.map((x,i)=>[x&&x.id,i]));
+      changed.forEach(x=>{ if(idx.has(x.id)) cloud[idx.get(x.id)]=x; else cloud.push(x); });
+      const del=new Set(deleted);
+      out[k]=cloud.filter(x=>!(x&&del.has(x.id)));
+      out.changes+=changed.length+deleted.length;
+    } else out[k]=cloud;
+  });
+  // MR/CV counters only ever go up — keep the higher of the two
+  const cc=(content.counters&&typeof content.counters==='object')?content.counters:{};
+  out.counters={...cc};
+  Object.entries(groupCounters||{}).forEach(([k,v])=>{ out.counters[k]=Math.max(parseInt(v,10)||0,parseInt(cc[k],10)||0); });
+  return out;
+}
+async function fetchCloudContent(){
+  const metaRes=await fetch(GH_API+'?t='+Date.now(),{ headers:{ 'X-Proxy-Auth': PROXY_SECRET, Accept:'application/vnd.github.v3+json' } });
+  if(!metaRes.ok) throw new Error('Meta fetch status: '+metaRes.status);
+  const meta=await metaRes.json();
+  let text;
+  if(meta.content && meta.encoding==='base64'){ text=safeAtobUtf8(meta.content); }
+  else{
+    const blobRes=await fetch(`${PROXY_URL}/git/blobs/${meta.sha}`,{ headers:{ 'X-Proxy-Auth': PROXY_SECRET, Accept:'application/vnd.github.v3+json' } });
+    if(!blobRes.ok) throw new Error('Git Blob fetch failed: '+blobRes.status);
+    text=safeAtobUtf8((await blobRes.json()).content);
+  }
+  let content;
+  try{ content=JSON.parse(text); }catch(parseErr){ throw new Error('Cloud file corrupted: '+parseErr.message); }
+  return {sha:meta.sha, content:prepCloudContent(content)};
+}
+
 async function loadData(){
   setSyncStatus('⏳ Connecting to cloud…','var(--accent)');
   try{
@@ -1859,11 +1912,14 @@ async function loadData(){
   startAutoSync();
 }
 
-async function saveToGitHub(){
-  if(isSyncing) return;
-  isSyncing=true;
+let saveAgain=false; // a save was asked for while another save was still running
+async function saveToGitHub(retry){
+  if(isSyncing){ saveAgain=true; return; }
+  isSyncing=true; saveAgain=false;
   setSyncStatus('⏳ Saving to cloud…','var(--accent)');
+  let retryAfterMerge=false;
   try{
+    const sentBase={trips:trips.slice(),staff:staff.slice(),fleet:fleet.slice()}; // exactly what this save sends
     const payload = { trips: trips.map(slimTripForCloud), staff, fleet, counters: currentGroupCounters(), savedAt: new Date().toISOString(), savedBy: getDeviceName() };
     const content = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
     const body = { message:`Update ${new Date().toLocaleString('en-PH')}`, content };
@@ -1876,15 +1932,23 @@ async function saveToGitHub(){
     if(res.ok){
       const data=await res.json();
       ghSha=data.content.sha;
+      snapSyncBase(sentBase); // the cloud now holds exactly what we sent
       lastSyncTime=new Date();
       setSyncStatus('☁️ Saved '+timeAgo(lastSyncTime),'var(--green)');
     } else {
-      const err=await res.json();
-      // Conflict: someone else saved — reload first
-      if(res.status===409||res.status===422){
-        setSyncStatus('⚠️ Conflict — reloading cloud data…','var(--red)');
-        toast('⚠️ Another user saved first. Reloading latest data…','error');
-        await pullFromGitHub();
+      const err=await res.json().catch(()=>({}));
+      // Conflict: someone else saved first — take their version, put our own changes back on top, save again
+      if((res.status===409||res.status===422) && (retry||0)<2){
+        setSyncStatus('⚠️ Someone else saved — merging…','var(--accent)');
+        const got=await fetchCloudContent();
+        const merged=mergeLocalOntoCloud(got.content);
+        ghSha=got.sha;
+        snapSyncBase(got.content);
+        trips=merged.trips; staff=merged.staff; fleet=merged.fleet; groupCounters=merged.counters;
+        lsSet(TRIPS_KEY,JSON.stringify(trips)); lsSet(STAFF_KEY,JSON.stringify(staff)); lsSet(FLEET_KEY,JSON.stringify(fleet));
+        try{ renderTable(); updateStats(); updateFilterOptions(); }catch(e){}
+        toast('Another user saved at the same time — both changes kept','success');
+        retryAfterMerge=true;
       } else {
         throw new Error(err.message||res.status);
       }
@@ -1895,6 +1959,8 @@ async function saveToGitHub(){
     console.error('GitHub save error:',e);
   }
   isSyncing=false;
+  if(retryAfterMerge) return saveToGitHub((retry||0)+1);
+  if(saveAgain) return saveToGitHub();
 }
 
 async function pullFromGitHub(){
@@ -1914,28 +1980,15 @@ async function pullFromGitHub(){
       return;
     }
 
-    ghSha=meta.sha;
-    let text;
-    if(meta.content && meta.encoding==='base64'){
-      text = safeAtobUtf8(meta.content);
-    } else {
-      const blobRes=await fetch(`${PROXY_URL}/git/blobs/${meta.sha}`, {
-        headers:{ 'X-Proxy-Auth': PROXY_SECRET, Accept:'application/vnd.github.v3+json' }
-      });
-      if(!blobRes.ok) throw new Error('Git Blob fetch failed: '+blobRes.status);
-      const blob=await blobRes.json();
-      text = safeAtobUtf8(blob.content);
-    }
-    let content;
-    try{ content=JSON.parse(text); }
-    catch(parseErr){ throw new Error('Cloud file corrupted: '+parseErr.message); }
+    const got=await fetchCloudContent();
+    if(isSyncing) return; // a save started while we were downloading — it handles the merge itself
     const prevCount=trips.length;
-    trips=content.trips||[];
-    staff=content.staff||[];
-    fleet=content.fleet||[];
-    groupCounters=(content.counters && typeof content.counters==='object') ? content.counters : {};
-    trips.forEach(t=>{ if(t.cutoff) t.cutoff=normalizeCutoff(t.cutoff); });
-    migrateAllTrips(); // in-memory + localStorage only — a pull never triggers a cloud write
+    // Keep any change made on this device that has not reached the cloud yet (e.g. a save that failed offline)
+    const merged=mergeLocalOntoCloud(got.content);
+    ghSha=got.sha;
+    snapSyncBase(got.content);
+    trips=merged.trips; staff=merged.staff; fleet=merged.fleet; groupCounters=merged.counters;
+    if(merged.changes>0){ toast('☁️ Cloud updated — your '+merged.changes+' unsaved change(s) kept, saving now','success'); setTimeout(()=>saveToGitHub(),0); }
     lsSet(TRIPS_KEY,JSON.stringify(trips));
     lsSet(STAFF_KEY,JSON.stringify(staff));
     lsSet(FLEET_KEY,JSON.stringify(fleet));
@@ -3012,7 +3065,7 @@ function openNewTrip(){
   dieselRows=[];renderDieselRows();
   dropRows=[];renderDropRows();
   buildAreaDropdown(); populateStaffDropdowns(); populatePlateDropdown();
-  const today=new Date().toISOString().slice(0,10);
+  const today=localISO(new Date());
   document.getElementById('f-dispatched').value=today;
   document.getElementById('f-tripstart').value=today;
   computeWeek();
@@ -4368,8 +4421,10 @@ function renderSummary(){
   })() : `<tr><td colspan="7" style="text-align:center;color:var(--text2);padding:20px">No trips for this filter/period</td></tr>`;
   const topDrv=Object.entries(drvMap).sort((a,b)=>b[1].trips-a[1].trips).slice(0,10);
   document.getElementById('summary-drivers').innerHTML=topDrv.map(([d,data])=>`<div class="summary-row"><span class="summary-row-label">${d}</span><span class="summary-row-value" style="color:var(--blue)">${data.trips} trips</span></div>`).join('');
-  const topWk=Object.entries(wkMap).sort((a,b)=>Number(a[0])-Number(b[0])).slice(0,15);
-  document.getElementById('summary-weekly').innerHTML=topWk.map(([w,d])=>`<div class="summary-row"><span class="summary-row-label">Week ${w}</span><span class="summary-row-value"><span style="color:var(--blue)">${d.trips}t</span> &nbsp;<span style="color:${d.income>=0?'var(--green)':'var(--red)'}">₱${fmtK(d.income)}</span></span></div>`).join('');
+  // Every week in the selected period, newest first (was: oldest 15 only). Scrolls when long.
+  const wkNum=w=>{ const x=Number(w); return isNaN(x)?-1:x; };
+  const allWk=Object.entries(wkMap).sort((a,b)=>wkNum(b[0])-wkNum(a[0]));
+  document.getElementById('summary-weekly').innerHTML=`<div style="max-height:360px;overflow-y:auto">`+allWk.map(([w,d])=>`<div class="summary-row"><span class="summary-row-label">Week ${w}${weekTag(w,'mon')}</span><span class="summary-row-value"><span style="color:var(--blue)">${d.trips}t</span> &nbsp;<span style="color:${d.income>=0?'var(--green)':'var(--red)'}">₱${fmtK(d.income)}</span></span></div>`).join('')+`</div>`;
   const topPlate=Object.entries(plateMap).sort((a,b)=>b[1]-a[1]).slice(0,12);
   document.getElementById('summary-fleet').innerHTML=topPlate.map(([p,cnt])=>`<div class="summary-row"><span class="summary-row-label mono" style="font-size:11px">${p}</span><span class="summary-row-value" style="color:var(--blue)">${cnt} trips</span></div>`).join('');
 }
@@ -4623,19 +4678,19 @@ function exportCSV(){
     rows=rows.map(r=>keep.map(i=>r[i]));
   }
   const csv=[outHdrs,...rows].map(r=>r.map(v=>`"${String(v||'').replace(/"/g,'""')}"`).join(',')).join('\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`EMELCO_Trips_${new Date().toISOString().slice(0,10)}.csv`;a.click();
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`EMELCO_Trips_${localISO(new Date())}.csv`;a.click();
   toast('CSV exported ✓','success');
 }
 function exportStaff(){
   const hdrs=['Name','Position','Status','Duty','Start Date'];
   const rows=staff.map(s=>[s.name,s.position,s.status,s.duty,s.startDate]);
   const csv=[hdrs,...rows].map(r=>r.map(v=>`"${String(v||'').replace(/"/g,'""')}"`).join(',')).join('\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`EMELCO_Staff_${new Date().toISOString().slice(0,10)}.csv`;a.click();
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`EMELCO_Staff_${localISO(new Date())}.csv`;a.click();
   toast('Staff exported ✓','success');
 }
 function backupJSON(){
   const data={trips,staff,fleet,exportedAt:new Date().toISOString()};
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=`EMELCO_Backup_${new Date().toISOString().slice(0,10)}.json`;a.click();
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=`EMELCO_Backup_${localISO(new Date())}.json`;a.click();
   toast('Backup saved ✓','success');
 }
 
@@ -4691,7 +4746,7 @@ function exportLedgerExcel(){
   const ws2=XLSX.utils.aoa_to_sheet([hdr2,...rows2]);
   ws2['!cols']=[{wch:11},{wch:28},{wch:22},{wch:14},{wch:11},{wch:40},{wch:10},{wch:14}];
   XLSX.utils.book_append_sheet(wb,ws2,'Transactions');
-  XLSX.writeFile(wb,`EMELCO_Ledger_${new Date().toISOString().slice(0,10)}.xlsx`);
+  XLSX.writeFile(wb,`EMELCO_Ledger_${localISO(new Date())}.xlsx`);
   toast('Ledger exported to Excel ✓ ('+names.length+' staff, '+rows2.length+' transactions)','success');
 }
 
@@ -4707,7 +4762,7 @@ function exportStaffExcel(){
   ws['!cols']=[{wch:12},{wch:26},{wch:10},{wch:10},{wch:22},{wch:12},{wch:14},{wch:14},{wch:14},{wch:12},{wch:10}];
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,ws,'Staff Directory');
-  XLSX.writeFile(wb,`EMELCO_Staff_Directory_${new Date().toISOString().slice(0,10)}.xlsx`);
+  XLSX.writeFile(wb,`EMELCO_Staff_Directory_${localISO(new Date())}.xlsx`);
   toast('Staff Directory Excel exported ✓','success');
 }
 
@@ -4724,7 +4779,7 @@ function exportFleetExcel(){
   ws['!cols']=[{wch:12},{wch:12},{wch:14},{wch:12},{wch:12},{wch:10}];
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,ws,'Fleet Directory');
-  XLSX.writeFile(wb,`EMELCO_Fleet_Directory_${new Date().toISOString().slice(0,10)}.xlsx`);
+  XLSX.writeFile(wb,`EMELCO_Fleet_Directory_${localISO(new Date())}.xlsx`);
   toast('Fleet Directory Excel exported ✓','success');
 }
 
@@ -5022,7 +5077,7 @@ function exportBillingExcel(){
   const csv='\uFEFF'+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\r\n');
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));
-  a.download=`Emelco_Billing_Summary_${new Date().toISOString().slice(0,10)}.csv`;
+  a.download=`Emelco_Billing_Summary_${localISO(new Date())}.csv`;
   a.click();
   toast('Billing summary exported ✓','success');
 }
@@ -5131,6 +5186,7 @@ async function publishAppVersion(note){
   // Normalize all cutoff values including preloaded
   trips.forEach(t=>{ if(t.cutoff) t.cutoff=normalizeCutoff(t.cutoff); });
   migrateAllTrips(); // trip model step 2 — additive shape upgrade, no values changed
+  snapSyncBase(); // starting point for "what did this device change" (see SAFE MERGE)
   renderTable();
   updateStats();
   updateFilterOptions();
@@ -5868,7 +5924,7 @@ function finalizePaySlip(){
         if(pp.status==='closed'&&pp.balance>0) pp.status='active';
         if(!ledgerTxn[currentSlipName]) ledgerTxn[currentSlipName]={ca:[],bond:[],phone:{}};
         if(!ledgerTxn[currentSlipName].phone[pp.id]) ledgerTxn[currentSlipName].phone[pp.id]=[];
-        ledgerTxn[currentSlipName].phone[pp.id].unshift({id:genId(),date:new Date().toISOString().slice(0,10),type:'reversal',amount:n(prior.phone),remark:revLabel,by:currentRole||'ops',dev:getDeviceName()});
+        ledgerTxn[currentSlipName].phone[pp.id].unshift({id:genId(),date:localISO(new Date()),type:'reversal',amount:n(prior.phone),remark:revLabel,by:currentRole||'ops',dev:getDeviceName()});
         saveLedgerTxn();
       }
     }
@@ -5897,12 +5953,12 @@ function finalizePaySlip(){
       if(ap.balance===0) ap.status='closed';
       if(!ledgerTxn[currentSlipName]) ledgerTxn[currentSlipName]={ca:[],bond:[],phone:{}};
       if(!ledgerTxn[currentSlipName].phone[ap.id]) ledgerTxn[currentSlipName].phone[ap.id]=[];
-      ledgerTxn[currentSlipName].phone[ap.id].unshift({id:genId(),date:new Date().toISOString().slice(0,10),type:'installment',amount:-data.phone,remark:weekLabel,by:currentRole||'ops',dev:getDeviceName()});
+      ledgerTxn[currentSlipName].phone[ap.id].unshift({id:genId(),date:localISO(new Date()),type:'installment',amount:-data.phone,remark:weekLabel,by:currentRole||'ops',dev:getDeviceName()});
       saveLedgerTxn();
     }
   }
   // Update SSS/PhilHealth/Pag-IBIG last deducted
-  const today=new Date().toISOString().slice(0,10);
+  const today=localISO(new Date());
   if(data.sss>0){ ldg.sss={lastDate:today,lastAmount:data.sss,lastPeriod:data.sssPeriod||'SSS'}; }
   if(data.philhealth>0){ ldg.philhealth={lastDate:today,lastAmount:data.philhealth,lastPeriod:data.philhealthPeriod||'PhilHealth'}; }
   if(data.pagibig>0){ ldg.pagibig={lastDate:today,lastAmount:data.pagibig,lastPeriod:data.pagibigPeriod||'Pag-IBIG'}; }
@@ -6812,6 +6868,7 @@ const CAR={STALE_DAYS:56, WATCH_RATIO:0.5, WINDOW_DAYS:28, AVG_DAYS:56};
 function carAge(iso){ if(!iso) return null; const d=new Date(String(iso).slice(0,10)+'T00:00:00'); const t=new Date(); t.setHours(0,0,0,0); return Math.floor((t-d)/86400000); }
 function carBuild(){
   loadLedger();
+  const pct=tmBondPct(), withPct=v=>tmC(Math.max(0,v)*(1+pct/100));
   let tmm={staffMap:{}}; try{ tmm=tmBuild(); }catch(e){}
   const rows=[];
   staff.filter(s=>['DRIVER','HELPER','OFFICE','ADMIN','TECH'].includes(s.position)).forEach(s=>{
@@ -6844,18 +6901,18 @@ function carBuild(){
     } else if(inactive&&(phone>0||util>0)){ level='red'; why.push(s.status+' and phone/utility balance still owed'); }
     const info=tmm.staffMap[s.id];
     const due=info?Math.max(0,info.th+info.bonus-info.paid):0;
-    rows.push({s,name:s.name,pos:s.position,status:s.status,ca,bond,net:bond-ca,phone,util,lastGiven,lastRepay,since,weekly,weeks,net4,level,why,due,after13:Math.max(0,ca-due)});
+    rows.push({s,name:s.name,pos:s.position,status:s.status,bondRet:withPct(bond),ca,bond,net:bond-ca,phone,util,lastGiven,lastRepay,since,weekly,weeks,net4,level,why,due,after13:Math.max(0,ca-due)});
   });
   const ord={red:0,amber:1,ok:2,clear:3};
   rows.sort((a,b)=>ord[a.level]-ord[b.level]||b.ca-a.ca||a.name.localeCompare(b.name));
-  const grp=(label,f)=>{ const g=rows.filter(f); return {label,people:g.length,owing:g.filter(r=>r.ca>0).length,ca:g.reduce((a,r)=>a+r.ca,0),bond:g.reduce((a,r)=>a+r.bond,0),
+  const grp=(label,f)=>{ const g=rows.filter(f); return {label,people:g.length,owing:g.filter(r=>r.ca>0).length,ca:g.reduce((a,r)=>a+r.ca,0),bond:g.reduce((a,r)=>a+r.bond,0),bondRet:g.reduce((a,r)=>a+r.bondRet,0),
     red:g.filter(r=>r.level==='red').length,amber:g.filter(r=>r.level==='amber').length,notCovered:g.reduce((a,r)=>a+Math.max(0,r.ca-r.bond),0)}; };
   const isRes=r=>r.status==='Resigned';
   const groups=[grp('Active & Idle staff',r=>!isRes(r)),grp('Drivers',r=>!isRes(r)&&r.pos==='DRIVER'),grp('Helpers',r=>!isRes(r)&&r.pos==='HELPER'),grp('Office / Admin / Tech',r=>!isRes(r)&&['OFFICE','ADMIN','TECH'].includes(r.pos)),grp('Resigned (likely loss)',isRes)];
   const all=grp('All staff',()=>true);
   const live=rows.filter(r=>!isRes(r)), resigned=rows.filter(isRes);
   const inact=rows.filter(r=>r.status==='Idle'||r.status==='Resigned');
-  return {rows,live,resigned,all,groups,inactiveCA:inact.reduce((a,r)=>a+r.ca,0),inactiveN:inact.filter(r=>r.ca>0).length};
+  return {pct,rows,live,resigned,all,groups,inactiveCA:inact.reduce((a,r)=>a+r.ca,0),inactiveN:inact.filter(r=>r.ca>0).length};
 }
 function carHTML(m,print){
   const P=v=>'₱'+fmt(v), R='text-align:right';
@@ -6867,23 +6924,23 @@ function carHTML(m,print){
   let h=`<div style="font-size:12px;color:var(--text2,#666);margin-bottom:10px">Live as of ${new Date().toLocaleString('en-PH')} · from the Ledger. CRITICAL = CA is more than Bond, or Idle/Resigned and still owes, or Active with no repayment for ${CAR.STALE_DAYS/7} weeks. Resigned people are shown separately at the bottom as a likely loss. WATCH = CA over ${CAR.WATCH_RATIO*100}% of Bond, or borrowed more than repaid in the last ${CAR.WINDOW_DAYS/7} weeks.</div>`;
   h+=`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
     ${card('Total CA owed (all)',P(A.ca),A.owing+' people owe',  'var(--red,#c00)')}
-    ${card('Total Bond held (all)',P(A.bond),'',  'var(--green,#1a7f37)')}
+    ${card('Total Bond held (all)',P(A.bond),'With '+m.pct+'%: '+P(A.bondRet),  'var(--green,#1a7f37)')}
     ${card('CA to recover',P(G.ca),G.owing+' Active / Idle people','var(--red,#c00)')}
     ${card('Bond minus CA',P(G.bond-G.ca),'Active / Idle only')}
     ${card('CRITICAL',String(G.red),'Active / Idle to chase','#b42318')}
     ${card('WATCH',String(G.amber),'to keep an eye on','#b54708')}
     ${card('Likely loss (Resigned)',P(L.ca),L.owing+' people · Bond held '+P(L.bond),'#7a271a')}
   </div>`;
-  h+=`<h3 style="margin:10px 0 6px;font-size:14px">By group</h3><div style="overflow-x:auto"><table class="data-table" style="width:100%"><thead><tr><th>Group</th><th style="${R}">People on ledger</th><th style="${R}">Owing CA</th><th style="${R}">CA owed</th><th style="${R}">Bond held</th><th style="${R}">Bond − CA</th><th style="${R}">Critical</th><th style="${R}">Watch</th></tr></thead><tbody>`;
-  m.groups.forEach(g=>{ h+=`<tr><td style="font-weight:600">${g.label}</td><td style="${R}">${g.people}</td><td style="${R}">${g.owing}</td><td style="${R};color:var(--red,#c00)">${P(g.ca)}</td><td style="${R}">${P(g.bond)}</td><td style="${R}">${P(g.bond-g.ca)}</td><td style="${R};font-weight:700;color:#b42318">${g.red}</td><td style="${R};font-weight:700;color:#b54708">${g.amber}</td></tr>`; });
+  h+=`<h3 style="margin:10px 0 6px;font-size:14px">By group</h3><div style="overflow-x:auto"><table class="data-table" style="width:100%"><thead><tr><th>Group</th><th style="${R}">People on ledger</th><th style="${R}">Owing CA</th><th style="${R}">CA owed</th><th style="${R}">Bond held</th><th style="${R}">Bond + ${m.pct}%</th><th style="${R}">Bond − CA</th><th style="${R}">Critical</th><th style="${R}">Watch</th></tr></thead><tbody>`;
+  m.groups.forEach(g=>{ h+=`<tr><td style="font-weight:600">${g.label}</td><td style="${R}">${g.people}</td><td style="${R}">${g.owing}</td><td style="${R};color:var(--red,#c00)">${P(g.ca)}</td><td style="${R}">${P(g.bond)}</td><td style="${R}">${P(g.bondRet)}</td><td style="${R}">${P(g.bond-g.ca)}</td><td style="${R};font-weight:700;color:#b42318">${g.red}</td><td style="${R};font-weight:700;color:#b54708">${g.amber}</td></tr>`; });
   h+=`</tbody></table></div>`;
   const list=m.live.filter(r=>!(only||printOnly)||r.level==='red'||r.level==='amber');
   const head=`<thead><tr>
-    <th>Flag</th><th>Name</th><th>Status</th><th style="${R}">CA owed</th><th style="${R}">Bond</th><th style="${R}">Bond − CA</th><th style="${R}">Last repaid</th><th style="${R}">Avg / week</th><th style="${R}">Weeks to clear</th><th style="${R}">13th month still due</th><th style="${R}">CA left after 13th</th><th style="${R}">Phone / utilities owed</th><th>Why flagged</th></tr></thead>`;
+    <th>Flag</th><th>Name</th><th>Status</th><th style="${R}">CA owed</th><th style="${R}">Bond</th><th style="${R}">Bond + ${m.pct}%</th><th style="${R}">Bond − CA</th><th style="${R}">Last repaid</th><th style="${R}">Avg / week</th><th style="${R}">Weeks to clear</th><th style="${R}">13th month still due</th><th style="${R}">CA left after 13th</th><th style="${R}">Phone / utilities owed</th><th>Why flagged</th></tr></thead>`;
   const rowH=r=>{
     const bg=r.level==='red'?' style="background:rgba(220,38,38,.07)"':r.level==='amber'?' style="background:rgba(245,158,11,.08)"':'';
     return `<tr${bg}><td>${badge(r.level)}</td><td style="font-weight:600">${dirEsc(r.name)}<div style="font-size:10px;color:var(--text2,#666)">${dirEsc(r.pos)}</div></td><td>${tmBadge(r.status)}</td>
-      <td style="${R};font-weight:600;color:${r.ca>0?'var(--red,#c00)':'inherit'}">${r.ca?P(r.ca):'—'}</td><td style="${R}">${r.bond?P(r.bond):'—'}</td>
+      <td style="${R};font-weight:600;color:${r.ca>0?'var(--red,#c00)':'inherit'}">${r.ca?P(r.ca):'—'}</td><td style="${R}">${r.bond?P(r.bond):'—'}</td><td style="${R}">${r.bond?P(r.bondRet):'—'}</td>
       <td style="${R};color:${r.net<0?'#b42318':'inherit'}">${(r.ca||r.bond)?P(r.net):'—'}</td>
       <td style="${R}">${r.lastRepay?fmtDate(r.lastRepay)+'<div style="font-size:10px;color:var(--text2,#666)">'+r.since+' days ago</div>':'—'}</td>
       <td style="${R}">${r.weekly?P(r.weekly):'—'}</td><td style="${R}">${r.ca>0?(r.weeks?r.weeks+' wks':'no repayments'):'—'}</td>
@@ -6892,7 +6949,7 @@ function carHTML(m,print){
   };
   h+=`<h3 style="margin:18px 0 6px;font-size:14px">Active &amp; Idle staff (most urgent first)</h3><div style="overflow-x:auto"><table class="data-table" style="width:100%">${head}<tbody>`;
   list.forEach(r=>{ h+=rowH(r); });
-  if(!list.length) h+=`<tr><td colspan="13" style="color:var(--text2,#666)">${(only||printOnly)?'Nobody is flagged.':'Nothing on the ledger yet.'}</td></tr>`;
+  if(!list.length) h+=`<tr><td colspan="14" style="color:var(--text2,#666)">${(only||printOnly)?'Nobody is flagged.':'Nothing on the ledger yet.'}</td></tr>`;
   h+=`</tbody></table></div>`;
   if(m.resigned.length){
     h+=`<details ${print?'open':''} style="margin-top:16px"><summary style="cursor:pointer;font-weight:700;font-size:14px;color:#7a271a">Resigned, likely loss: ${m.resigned.length} people · CA ${P(L.ca)} · Bond held ${P(L.bond)} (click to ${print?'view':'open'})</summary><div style="overflow-x:auto;margin-top:8px"><table class="data-table" style="width:100%">${head}<tbody>`;
@@ -6905,9 +6962,9 @@ function carHTML(m,print){
 function renderCaRep(){ const box=document.getElementById('carep-body'); if(box) box.innerHTML=carHTML(carBuild(),false); }
 function carCSV(){
   const m=carBuild(), r2=v=>Math.round(v*100)/100, lbl={red:'CRITICAL',amber:'WATCH',ok:'OK',clear:'No CA'};
-  const rows=[['Flag','Name','Staff ID','Position','Status','CA owed','Bond','Bond minus CA','Phone balance','Rent/Electric/Water balance','Last CA given','Last repayment','Days since repayment','Avg weekly repayment (8 wks)','Est. weeks to clear','13th month + bonus still due','CA left after 13th month','Why flagged']];
-  m.rows.forEach(r=>rows.push([lbl[r.level],r.name,r.s.staffId||'',r.pos,r.status,r2(r.ca),r2(r.bond),r2(r.net),r2(r.phone),r2(r.util),r.lastGiven,r.lastRepay,r.since==null?'':r.since,r2(r.weekly),r.weeks==null?'':r.weeks,r2(r.due),r2(r.after13),r.why.join('; ')]));
-  tmDownloadCSV('EMELCO_CA_Bond_Report_'+new Date().toISOString().slice(0,10)+'.csv',rows);
+  const rows=[['Flag','Name','Staff ID','Position','Status','CA owed','Bond','Bond + '+tmBondPct()+'%','Bond minus CA','Phone balance','Rent/Electric/Water balance','Last CA given','Last repayment','Days since repayment','Avg weekly repayment (8 wks)','Est. weeks to clear','13th month + bonus still due','CA left after 13th month','Why flagged']];
+  m.rows.forEach(r=>rows.push([lbl[r.level],r.name,r.s.staffId||'',r.pos,r.status,r2(r.ca),r2(r.bond),r2(r.bondRet),r2(r.net),r2(r.phone),r2(r.util),r.lastGiven,r.lastRepay,r.since==null?'':r.since,r2(r.weekly),r.weeks==null?'':r.weeks,r2(r.due),r2(r.after13),r.why.join('; ')]));
+  tmDownloadCSV('EMELCO_CA_Bond_Report_'+localISO(new Date())+'.csv',rows);
 }
 function carPrint(){
   const w=window.open('','_blank');
@@ -6932,7 +6989,7 @@ function tmCSV(){
   m.tripRows.forEach(r=>rows.push(['Drivers & Helpers',r.name,r.status,'',r.drv,r.erd,r.hlp,r.erh,r2(r.earn),'',r2(r.th),r2(r.bonus),r2(r.th+r.bonus),r2(r.paid),r.paidDate,r2(Math.max(0,r.th+r.bonus-r.paid)),...pc(r)]));
   m.salRows.forEach(r=>rows.push(['Office / Admin / Mechanic',r.name,r.status,r.duty,'','','','','',r2(r.base),r2(r.th),r2(r.bonus),r2(r.th+r.bonus),r2(r.paid),r.paidDate,r2(Math.max(0,r.th+r.bonus-r.paid)),...pc(r)]));
   rows.push(['TOTAL','','','','','','','','','',r2(m.T.th),r2(m.T.bonus),r2(m.T.grand),r2(m.T.paid),'',r2(m.T.remaining)]);
-  tmDownloadCSV('EMELCO_13th_Month_'+TM_YEAR+'_'+new Date().toISOString().slice(0,10)+'.csv',rows);
+  tmDownloadCSV('EMELCO_13th_Month_'+TM_YEAR+'_'+localISO(new Date())+'.csv',rows);
 }
 function tmPrint(){
   const w=window.open('','_blank');
@@ -7189,7 +7246,7 @@ function finalizeOfficeSlip(){
         if(pp.status==='closed'&&pp.balance>0) pp.status='active';
         if(!ledgerTxn[data.name]) ledgerTxn[data.name]={ca:[],bond:[],phone:{}};
         if(!ledgerTxn[data.name].phone[pp.id]) ledgerTxn[data.name].phone[pp.id]=[];
-        ledgerTxn[data.name].phone[pp.id].unshift({id:genId(),date:new Date().toISOString().slice(0,10),type:'reversal',amount:n(prior.phone),remark:revLabel,by:currentRole||'ops',dev:getDeviceName()});
+        ledgerTxn[data.name].phone[pp.id].unshift({id:genId(),date:localISO(new Date()),type:'reversal',amount:n(prior.phone),remark:revLabel,by:currentRole||'ops',dev:getDeviceName()});
         saveLedgerTxn();
       }
     }
@@ -7218,13 +7275,13 @@ function finalizeOfficeSlip(){
       if(ap.balance===0) ap.status='closed';
       if(!ledgerTxn[data.name]) ledgerTxn[data.name]={ca:[],bond:[],phone:{}};
       if(!ledgerTxn[data.name].phone[ap.id]) ledgerTxn[data.name].phone[ap.id]=[];
-      ledgerTxn[data.name].phone[ap.id].unshift({id:genId(),date:new Date().toISOString().slice(0,10),type:'installment',amount:-data.phone,remark:periodLabel,by:currentRole||'ops',dev:getDeviceName()});
+      ledgerTxn[data.name].phone[ap.id].unshift({id:genId(),date:localISO(new Date()),type:'installment',amount:-data.phone,remark:periodLabel,by:currentRole||'ops',dev:getDeviceName()});
       saveLedgerTxn();
       officeSlips[key]=data; saveOfficeSlips(); // persist phonePlanId
     }
   }
   // Update SSS/PhilHealth/Pag-IBIG last deducted
-  const today=new Date().toISOString().slice(0,10);
+  const today=localISO(new Date());
   if(data.sss>0){ ldg.sss={lastDate:today,lastAmount:data.sss,lastPeriod:'SSS '+periodLabel.replace('Payroll ','')}; }
   if(data.philhealth>0){ ldg.philhealth={lastDate:today,lastAmount:data.philhealth,lastPeriod:'PhilHealth '+periodLabel.replace('Payroll ','')}; }
   if(data.pagibig>0){ ldg.pagibig={lastDate:today,lastAmount:data.pagibig,lastPeriod:'Pag-IBIG '+periodLabel.replace('Payroll ','')}; }
@@ -7297,14 +7354,14 @@ function addTxn(name,item,type,amount,remark,by){
   if(!ledgerLoaded) loadLedger(); // do NOT reload unconditionally — callers mutate balances in memory first
   const t=getTxn(name);
   if(!t[item]) t[item]=[];
-  t[item].unshift({id:genId(),date:new Date().toISOString().slice(0,10),type,amount,remark:remark||'',by:by||currentRole||'ops',dev:getDeviceName()});
+  t[item].unshift({id:genId(),date:localISO(new Date()),type,amount,remark:remark||'',by:by||currentRole||'ops',dev:getDeviceName()});
   saveLedgerTxn();
 }
 function addTxnDirect(name,item,type,amount,remark,by){
   if(!ledgerTxn[name]) ledgerTxn[name]={ca:[],bond:[],phone:{}};
   const t=ledgerTxn[name];
   if(!t[item]) t[item]=[];
-  t[item].push({id:genId(),date:new Date().toISOString().slice(0,10),type,amount,remark:remark||'',by:by||'system',dev:getDeviceName()});
+  t[item].push({id:genId(),date:localISO(new Date()),type,amount,remark:remark||'',by:by||'system',dev:getDeviceName()});
 }
 
 function renderLedgerSummary(){
@@ -7586,7 +7643,7 @@ function saveLedgerEntry(name,item){
     if(ap.balance===0) ap.status='closed';
     if(!ledgerTxn[name]) ledgerTxn[name]={ca:[],bond:[],phone:{}};
     if(!ledgerTxn[name].phone[ap.id]) ledgerTxn[name].phone[ap.id]=[];
-    ledgerTxn[name].phone[ap.id].unshift({id:genId(),date:new Date().toISOString().slice(0,10),type:'installment',amount:-amount,remark,by:currentRole||'ops',dev:getDeviceName()});
+    ledgerTxn[name].phone[ap.id].unshift({id:genId(),date:localISO(new Date()),type:'installment',amount:-amount,remark,by:currentRole||'ops',dev:getDeviceName()});
     saveLedgerTxn();
   }
   touchLedger(name);
@@ -7612,7 +7669,7 @@ function openAddPhone(name){
   const brand=prompt('Phone brand (e.g. Samsung):'); if(!brand) return;
   const model=prompt('Model (e.g. A15):'); if(!model) return;
   const price=parseFloat(prompt('Purchase price:')); if(!price||isNaN(price)) return;
-  const date=prompt('Purchase date (YYYY-MM-DD):',new Date().toISOString().slice(0,10)); if(!date) return;
+  const date=prompt('Purchase date (YYYY-MM-DD):',localISO(new Date())); if(!date) return;
   loadLedger();
   const l=getLedger(name);
   const id='ph'+Date.now().toString(36);
