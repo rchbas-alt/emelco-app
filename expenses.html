@@ -659,11 +659,11 @@ async function loadPayroll(){
     const slips=Object.values((got.data&&got.data.officeSlips)||{}).filter(d=>d&&d.finalizedAt&&d.periodStart);
     const m={}, list=[];
     slips.forEach(d=>{
-      const gross=n(d.standardPay)+n(d.holidayPay)+n(d.paidLeave)+n(d.bonus)+n(d.thirteenthMonth)+n(d.otherPay)+(n(d.bondPayout)-n(d.bondSaved)); const mo=String(d.periodStart).slice(0,7); m[mo]=(m[mo]||0)+gross;
-      const ded=n(d.ca13)+n(d.bondToCa)+n(d.caBonus)+n(d.cashAdvance)+n(d.sss)+n(d.philhealth)+n(d.pagibig)+n(d.rent)+n(d.electric)+n(d.water)+n(d.phone)+n(d.bond)+n(d.otherDeduction);
+      const gross=n(d.standardPay)+n(d.holidayPay)+n(d.paidLeave)+n(d.bonus)+n(d.thirteenthMonth)+n(d.otherPay)+n(d.bondGain); const mo=String(d.periodStart).slice(0,7); m[mo]=(m[mo]||0)+gross;
+      const ded=n(d.ca13)+n(d.caBonus)+n(d.cashAdvance)+n(d.sss)+n(d.philhealth)+n(d.pagibig)+n(d.rent)+n(d.electric)+n(d.water)+n(d.phone)+n(d.bond)+n(d.otherDeduction);
       list.push({name:d.name||d.staffId||'(unknown)',staffId:d.staffId||'',start:String(d.periodStart).slice(0,10),end:String(d.periodEnd||'').slice(0,10),finalizedAt:d.finalizedAt,
         standard:n(d.standardPay),holiday:n(d.holidayPay),leave:n(d.paidLeave),bonus:n(d.bonus),thirteenth:n(d.thirteenthMonth),otherPay:n(d.otherPay),gross,
-        ca:n(d.cashAdvance)+n(d.ca13)+n(d.bondToCa)+n(d.caBonus),sss:n(d.sss),philhealth:n(d.philhealth),pagibig:n(d.pagibig),rent:n(d.rent),electric:n(d.electric),water:n(d.water),phone:n(d.phone),bond:n(d.bond),otherDed:n(d.otherDeduction),ded,net:gross+n(d.bondSaved)-ded});
+        ca:n(d.cashAdvance)+n(d.ca13)+n(d.caBonus),sss:n(d.sss),philhealth:n(d.philhealth),pagibig:n(d.pagibig),rent:n(d.rent),electric:n(d.electric),water:n(d.water),phone:n(d.phone),bond:n(d.bond),otherDed:n(d.otherDeduction),ded,net:gross-n(d.bondGain)-ded});
     });
     // Two slips for the same person whose dates overlap: only the most recently finalized one counts.
     const kept={}; list.slice().sort((a,b)=>String(b.finalizedAt).localeCompare(String(a.finalizedAt))).forEach(r=>{
@@ -679,10 +679,16 @@ async function loadPayroll(){
     const tx=[], tm={};
     Object.values((got.data&&got.data.payrollSlips)||{}).forEach(d=>{
       if(!d||!d.finalizedAt) return;
-      const x=n(d.thirteenthMonth)+n(d.bonus)+n(d.otherPay)+(n(d.bondPayout)-n(d.bondSaved)); if(!(x>0)) return;
+      const x=n(d.thirteenthMonth)+n(d.bonus)+n(d.otherPay)+n(d.bondGain); if(!(x>0)) return;
       const wk=String(d.weekNum||'').slice(0,10), date=/^\d{4}-\d{2}-\d{2}$/.test(wk)?wk:String(d.finalizedAt).slice(0,10), mo=date.slice(0,7);
       tm[mo]=(tm[mo]||0)+x;
       tx.push({name:d.name||'(unknown)',date,thirteenth:n(d.thirteenthMonth),bonus:n(d.bonus),otherPay:n(d.otherPay),total:x});
+    });
+    // Return % paid on Bonds given back from the 13th Month tab (the saved part is the staff's own money)
+    Object.values((got.data&&got.data.thirteenth&&got.data.thirteenth.ded)||{}).forEach(v=>{
+      const r=v&&v.returned; if(!r||!(n(r.gain)>0)) return;
+      const mo=String(r.date).slice(0,7); tm[mo]=(tm[mo]||0)+n(r.gain);
+      tx.push({name:r.name||'(unknown)',date:String(r.date),thirteenth:0,bonus:0,otherPay:n(r.gain),total:n(r.gain)});
     });
     PAYROLL.tripExtra=tx; PAYROLL.tripByMonth=tm;
     PAYROLL.superseded=list.filter(r=>r.superseded).length;

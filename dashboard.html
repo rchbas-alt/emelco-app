@@ -231,7 +231,7 @@ let PAYM={};
 function preparePay(d){
   const slips=Object.values((d&&d.officeSlips)||{}).filter(x=>x&&x.finalizedAt&&x.periodStart);
   const list=slips.map(x=>({key:x.staffId||x.name||'?',start:String(x.periodStart).slice(0,10),end:String(x.periodEnd||x.periodStart).slice(0,10),fin:x.finalizedAt,
-    gross:n(x.standardPay)+n(x.holidayPay)+n(x.paidLeave)+n(x.bonus)+n(x.thirteenthMonth)+n(x.otherPay)+(n(x.bondPayout)-n(x.bondSaved))}));
+    gross:n(x.standardPay)+n(x.holidayPay)+n(x.paidLeave)+n(x.bonus)+n(x.thirteenthMonth)+n(x.otherPay)+n(x.bondGain)}));
   // same rule as the Expenses page: overlapping slips for one person -> only the newest finalized counts
   const kept={}; PAYM={};
   list.sort((a,b)=>String(b.fin).localeCompare(String(a.fin))).forEach(r=>{
