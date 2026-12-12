@@ -90,6 +90,32 @@ tr:last-child td{border-bottom:none}
 .toast.success{border-left:3px solid var(--green)}.toast.error{border-left:3px solid var(--red)}
 @keyframes toastIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
 .page{display:none}.page.active{display:block}
+.sum-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.sum-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px}
+.sum-card .l{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;font-weight:700}
+.sum-card .v{font-size:19px;font-weight:700;font-family:'DM Mono',monospace;margin-top:3px}
+.sum-card .s{font-size:10px;color:var(--text2);margin-top:3px;line-height:1.4}
+.sum-sec{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:14px}
+.sum-sec>summary{cursor:pointer;padding:13px 18px;font-size:13px;font-weight:700;list-style:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sum-sec>summary::-webkit-details-marker{display:none}
+.sum-sec>summary::before{content:'▸';color:var(--accent);width:10px}
+.sum-sec[open]>summary::before{content:'▾'}
+.sum-sub{font-size:11px;font-weight:400;color:var(--text2)}
+.sum-body{padding:0 18px 16px}
+.sum-howto{font-size:11px;color:var(--text2);background:var(--bg3);border-radius:6px;padding:8px 10px;margin:8px 0 12px;line-height:1.5}
+.sum-tbl{width:100%;border-collapse:collapse;font-size:11px}
+.sum-tbl th{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;text-align:right;padding:6px 6px;border-bottom:2px solid var(--border);white-space:nowrap}
+.sum-tbl td{text-align:right;padding:6px 6px;border-bottom:1px solid var(--border);font-family:'DM Mono',monospace;white-space:nowrap}
+.sum-tbl th:first-child,.sum-tbl td:first-child{text-align:left;font-family:'Sora',sans-serif}
+.sum-tbl tr.tot td{font-weight:700;background:var(--bg3)}
+.sum-tag{display:inline-block;font-size:9px;font-weight:700;border-radius:3px;padding:1px 5px;margin-left:4px;font-family:'Sora',sans-serif}
+.sum-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--text2);margin:4px 0 6px}
+.sum-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.sum-mo>summary{cursor:pointer;list-style:none;padding:7px 8px;border-radius:6px;background:var(--bg3);margin-bottom:4px;display:grid;grid-template-columns:18px 1.3fr .6fr 1fr 1fr 1.4fr;gap:6px;align-items:center;font-size:12px}
+.sum-mo>summary::-webkit-details-marker{display:none}
+.sum-mo>summary::before{content:'▸';color:var(--accent)}
+.sum-mo[open]>summary::before{content:'▾'}
+.sum-miss li{margin:0 0 6px 18px;font-size:12px;line-height:1.5}
 .summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px}
 .summary-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px}
 .summary-card h3{font-size:12px;font-weight:700;color:var(--text2);margin-bottom:12px;text-transform:uppercase;letter-spacing:.6px}
@@ -364,7 +390,7 @@ body.role-operations .fin-only{display:none!important}
 <div class="page" id="page-summary">
   <!-- Period Filter -->
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
-    <div style="font-size:11px;color:var(--text2)" id="summary-period-note">Showing: All Time (Monthly Breakdown table always shows full history)</div>
+    <div style="font-size:11px;color:var(--text2)" id="summary-period-note">Showing: All Time</div>
     <div style="display:flex;gap:6px" id="summary-period-buttons">
       <button class="btn btn-ghost btn-sm btn-primary period-btn" data-period="all" onclick="setSummaryPeriod('all',this)">All Time</button>
       <button class="btn btn-ghost btn-sm period-btn" data-period="mtd" onclick="setSummaryPeriod('mtd',this)">MTD</button>
@@ -373,24 +399,18 @@ body.role-operations .fin-only{display:none!important}
       <button class="btn btn-ghost btn-sm period-btn" data-period="160" onclick="setSummaryPeriod('160',this)">Last 160 Days</button>
     </div>
   </div>
-  <!-- Grand Total Bar -->
-  <div id="summary-grand-total" style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px 18px;margin-bottom:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px"></div>
-  <!-- Monthly Breakdown full-width -->
-  <div class="summary-card" style="margin-bottom:14px;grid-column:span 2">
-    <h3>📅 Monthly Financial Breakdown</h3>
-    <div id="summary-monthly"></div>
-  </div>
+  <!-- ===== NEW SUMMARY (2026-12-12): money first, details folded ===== -->
+  <div id="sum-top" class="sum-cards"></div>
+  <details class="sum-sec" open><summary>💰 1. Where is our money? <span class="sum-sub">received, waiting, overdue, not billed</span></summary><div class="sum-body" id="sum-money"></div></details>
+  <details class="sum-sec" open><summary>📊 2. Are we really making money? <span class="sum-sub">profit after all costs, without VAT</span></summary><div class="sum-body" id="sum-profit"></div></details>
+  <details class="sum-sec" open><summary>⚠️ 3. What is NOT included <span class="sum-sub" id="sum-missing-count"></span></summary><div class="sum-body" id="sum-missing"></div></details>
+  <details class="sum-sec"><summary>🧾 4. Billing cut-offs by month <span class="sum-sub">click a month to see its cut-offs</span>
+      <button onclick="event.preventDefault();event.stopPropagation();exportBillingExcel()" style="margin-left:auto;background:var(--green);color:#fff;border:none;border-radius:6px;padding:5px 12px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap">⬇ Export Excel</button></summary>
+    <div class="sum-body" id="summary-cutoff"></div></details>
+  <details class="sum-sec"><summary>➕ More details <span class="sum-sub">clients, areas, destinations, drivers, weekly, fleet, previous 25% view</span></summary>
+    <div class="sum-body">
   <div class="summary-grid" id="summary-content">
-    <div class="summary-card"><h3>📈 Financial Overview</h3><div id="summary-financial"></div></div>
-    <div class="summary-card"><h3>％ Profitability — Before &amp; After OPEX</h3><div id="summary-profitability"></div></div>
     <div class="summary-card"><h3>🗂 Trip Breakdown by Client</h3><div id="summary-breakdown"></div></div>
-    <div class="summary-card" style="grid-column:span 2">
-      <h3 style="display:flex;align-items:center;justify-content:space-between">
-        <span>🧾 Billing Cut-off Summary — Accumulated Rate + Surcharge Due per Period</span>
-        <button onclick="exportBillingExcel()" style="background:var(--green);color:#fff;border:none;border-radius:6px;padding:5px 12px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap">⬇ Export Excel</button>
-      </h3>
-      <div id="summary-cutoff"></div>
-    </div>
     <div class="summary-card"><h3>🗺 Top Areas by Income</h3><div id="summary-routes"></div></div>
     <div class="summary-card" style="grid-column:span 2">
       <h3 style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
@@ -426,7 +446,18 @@ body.role-operations .fin-only{display:none!important}
     <div class="summary-card"><h3>👤 Driver Activity (Top 10)</h3><div id="summary-drivers"></div></div>
     <div class="summary-card"><h3>📅 Weekly Income (Mon–Sun)</h3><div id="summary-weekly"></div></div>
     <div class="summary-card"><h3>🚛 Fleet Utilization</h3><div id="summary-fleet"></div></div>
+    <div class="summary-card" style="grid-column:span 2">
+      <h3>Previous view — 25% OPEX estimate, VAT included</h3>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:10px">Kept for comparison. Sections 1–3 above are the recommended view: real costs where entered, and profit without VAT.</div>
+      <div id="summary-grand-total" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-bottom:14px"></div>
+      <div id="summary-monthly" style="margin-bottom:14px"></div>
+      <div class="summary-grid" style="margin-bottom:0">
+        <div><h3 style="font-size:11px;color:var(--text2);margin-bottom:8px">Financial Overview</h3><div id="summary-financial"></div></div>
+        <div><h3 style="font-size:11px;color:var(--text2);margin-bottom:8px">Profitability — Before &amp; After OPEX</h3><div id="summary-profitability"></div></div>
+      </div>
+    </div>
   </div>
+    </div></details>
 </div>
 
 <!-- ====== STAFF PAGE ====== -->
@@ -1355,7 +1386,7 @@ let currentPage=1;
 const PAGE_SIZE=50;
 
 // ===== APP VERSION =====
-const APP_VERSION = '202612121400'; // Year-rollover safety: dates use Philippine local time (not UTC, which was 8h behind before 8am); a save clash now merges both people's changes instead of losing one. Previous: '202612121340' Year-end settlement: 13th month, Bond (+return %) and bonus against CA; Apply to payslip
+const APP_VERSION = '202612121430'; // New Summary: where the money is (paid/waiting/overdue/not billed), real profit after all costs (higher of real vs 25%), what is not included, cut-offs folded by month. Also: Year-rollover safety: dates use Philippine local time (not UTC, which was 8h behind before 8am); a save clash now merges both people's changes instead of losing one. Previous: '202612121340' Year-end settlement: 13th month, Bond (+return %) and bonus against CA; Apply to payslip
 // prev: '202612111930'; Trip form availability: plate/driver/helper lists grouped 🟢 available / 🟠 already on a trip that day / 🔴 under repair, with a warning box (never blocks save). Previous: + version-gate fix (currentName was undefined, so the block screen and green Publish button never appeared). + MR/CV group counters saved in the data file (survive archiving). Year rollover prep: continuous week numbers (2027 Wk1 = week 54, shown as '2027 Wk 1'), Year filter on trips, year-grouped payroll week pickers, 13th Month year selector + year-scoped rates/bonus/paid, per-year payroll history totals; neutral titles.
 // prev: '202611142240'; // 13th Month: Paid column + Paid/Still-to-pay cards + CSV download; new Owner-only CA & Bond report tab with critical flags. Earlier: 13th Month: per-person driver/helper rate overrides (blank = default). Earlier: 13th Month & Bonus Report tab (Owner): trip-rate-based 13th month for drivers/helpers + standard-pay-based for office/admin/tech, per-person discretionary bonus, total cost view, print; Staff tab 13th month column. Previous: Payment status dots (matches billing.html's own period logic), fully-paid periods collapse into a summary row (Collapse/Expand all, chevron toggle), dupe UI simplified (EXACT/SIMILAR now small badges, no banner), per-BU client badge colors
 // prev: '202609172000'; // Added DR # and Trip Ticket as toggleable columns (off by default, on in Billing check/Operations presets); DR # added to search (trip ticket was already searchable)
@@ -1772,6 +1803,7 @@ function clientBadgeColor(name){
   return CLIENT_BADGE_PALETTE[h%CLIENT_BADGE_PALETTE.length];
 }
 
+let fleetMaintenance=[], fleetMaintLoaded=false;
 async function fetchFleetRegistry(){
   try{
     const r = await fetch(`${PROXY_URL}/contents/emelco_fleet_2026.json?t=`+Date.now(), {
@@ -1790,6 +1822,9 @@ async function fetchFleetRegistry(){
       text = safeAtobUtf8(blob.content);
     }
     const data = JSON.parse(text);
+    // Truck repairs log — read-only, used by Summary for the real company costs
+    fleetMaintenance=(data.maintenance||[]).map(m=>({date:String(m.date||''),amount:n(m.amount),plate:m.plate||''}));
+    fleetMaintLoaded=true;
     const trucks = data.trucks || [];
     if(!trucks.length) return; // don't replace a working local list with an empty one
     fleetRegistryPlates = trucks.map(t=>({ plate:t.plate, type:t.type||'', status:t.status||'Active', repair:t.repair||null }));
@@ -4311,7 +4346,7 @@ function renderSummary(){
   </div>`;
 
   const cutoffEl = document.getElementById('summary-cutoff');
-  if(cutoffEl) cutoffEl.innerHTML = cutoffHeader + cutoffRows + cutoffTotalRow;
+  // (by-client cut-off grid no longer shown — section 4 replaces it)
   const fin=[
     ['Revenue (R+S)',sumRS,'var(--green)'],['Trip Expenses',sumExp,'var(--red)'],['Staff Pay',sumExpStaff-sumExp,'var(--red)'],
     ['Total Out',sumExpStaff,'var(--red)'],['Net Income',sumIncome,sumIncome>=0?'var(--green)':'var(--red)'],
@@ -4384,7 +4419,8 @@ function renderSummary(){
     <div style="text-align:right;font-weight:700;color:var(--red);font-family:'DM Mono',monospace">₱${fmtK(grandWtax)}</div>
     <div style="text-align:right;font-weight:700;color:var(--accent);font-family:'DM Mono',monospace">₱${fmtK(grandNetDue)}</div>
   </div>`;
-  document.getElementById('summary-cutoff').innerHTML=coHeader+coRows+coTotal;
+  renderCutoffsByMonth(scopedTrips); // section 4: cut-offs folded by month (replaces the long flat list)
+  renderMoneySections(scopedTrips); // sections 1–3 + top cards
   const topAreas=Object.entries(areaMap).sort((a,b)=>b[1]-a[1]).slice(0,10);
   document.getElementById('summary-routes').innerHTML=topAreas.map(([a,inc])=>`<div class="summary-row"><span class="summary-row-label">${a}</span><span class="summary-row-value" style="color:${inc>=0?'var(--green)':'var(--red)'}">₱${fmtK(inc)}</span></div>`).join('');
 
@@ -4428,6 +4464,274 @@ function renderSummary(){
   const topPlate=Object.entries(plateMap).sort((a,b)=>b[1]-a[1]).slice(0,12);
   document.getElementById('summary-fleet').innerHTML=topPlate.map(([p,cnt])=>`<div class="summary-row"><span class="summary-row-label mono" style="font-size:11px">${p}</span><span class="summary-row-value" style="color:var(--blue)">${cnt} trips</span></div>`).join('');
 }
+
+// ============================================================
+// SUMMARY — MONEY STATUS & REAL PROFIT (added 2026-12-12)
+// Read-only. Uses: trips (revenue, trip costs, driver/helper pay), Billing (paid / waiting / overdue),
+// Expenses file + Fleet repairs log + finalized payroll slips (real company costs — same rules as expenses.html).
+// Company costs used for profit = the HIGHER of real entered costs and the 25% estimate, so late entries
+// can only make profit look lower for a while, never falsely higher. Profit is shown WITHOUT VAT.
+// ============================================================
+const SUM_EXP_FILE='emelco_expenses_2026.json';
+let OPX={loaded:false,loading:false,error:'',exp:null,at:0};
+const SUM_MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function sumMonthLbl(ym){ return SUM_MN[Number(ym.slice(5,7))-1]+' '+ym.slice(0,4); }
+function sumMonthShort(ym){ return SUM_MN[Number(ym.slice(5,7))-1]+' '+ym.slice(2,4); }
+function sumAddMonths(ym,k){ const [y,m]=ym.split('-').map(Number); const t=y*12+(m-1)+k; return `${Math.floor(t/12)}-${String(t%12+1).padStart(2,'0')}`; }
+function sumP(v){ return '₱'+fmtK(v); }
+// Share of a month (0–1) inside the selected period and not in the future — e.g. this month on the 12th = 12/31
+function sumMonthCover(ym){
+  const y=+ym.slice(0,4), mo=+ym.slice(5,7), dim=new Date(y,mo,0).getDate();
+  let s=new Date(y,mo-1,1), e=new Date(y,mo-1,dim);
+  const b=summaryPeriodBounds(summaryPeriod); if(b){ if(b.start>s) s=b.start; if(b.end<e) e=b.end; }
+  const t=new Date(); t.setHours(0,0,0,0); if(e>t) e=t;
+  const days=Math.round((e-s)/86400000)+1;
+  return Math.max(0,Math.min(1,days/dim));
+}
+
+async function loadOpexForSummary(force){
+  if(currentRole!=='owner' || OPX.loading) return;
+  if(OPX.loaded && !force && Date.now()-OPX.at<5*60*1000) return;
+  OPX.loading=true;
+  try{
+    const hd={ 'X-Proxy-Auth': PROXY_SECRET, Accept:'application/vnd.github.v3+json' };
+    const r=await fetch(`${PROXY_URL}/contents/${SUM_EXP_FILE}?t=`+Date.now(),{headers:hd});
+    if(r.status===404){ OPX.exp={categories:[],entries:[]}; }
+    else{
+      if(!r.ok) throw new Error('http '+r.status);
+      const meta=await r.json(); let text;
+      if(meta.content && meta.encoding==='base64') text=safeAtobUtf8(meta.content);
+      else{ const b=await fetch(`${PROXY_URL}/git/blobs/${meta.sha}`,{headers:hd}); if(!b.ok) throw new Error('blob '+b.status); text=safeAtobUtf8((await b.json()).content); }
+      OPX.exp=JSON.parse(text)||{};
+    }
+    OPX.exp.categories=OPX.exp.categories||[]; OPX.exp.entries=OPX.exp.entries||[];
+    OPX.loaded=true; OPX.error=''; OPX.at=Date.now();
+  }catch(e){ OPX.error=String(e.message||e); console.warn('Expenses read for Summary failed',e); }
+  OPX.loading=false;
+  if(document.getElementById('page-summary')?.classList.contains('active')) renderSummary();
+}
+
+// Real company costs per month: { 'YYYY-MM': {total, entered, repairs, office, extras} } — null when Expenses could not be read
+function sumRealCosts(){
+  if(!OPX.loaded) return null;
+  const out={};
+  const add=(ym,k,a)=>{ if(!ym||!(a>0)) return; const o=out[ym]||(out[ym]={total:0,entered:0,repairs:0,office:0,extras:0}); o[k]+=a; o.total+=a; };
+  const cats={}; OPX.exp.categories.forEach(c=>cats[c.id]=c);
+  OPX.exp.entries.forEach(e=>{
+    const c=cats[e.catId], a=n(e.amount), mo=String(e.date||'').slice(0,7); if(mo.length!==7) return;
+    if(c&&(c.type==='yearly'||c.type==='quarterly')){ const N=c.type==='yearly'?12:3, back=c.spread==='back'; for(let i=0;i<N;i++) add(sumAddMonths(mo,back?-i:i),'entered',a/N); }
+    else add(mo,'entered',a);
+  });
+  fleetMaintenance.forEach(m=>add(String(m.date).slice(0,7),'repairs',n(m.amount)));
+  loadOfficeSlips(); loadPayrollSlips();
+  // Office / admin / tech: gross pay of finalized slips; two overlapping slips for one person → only the newest counts
+  const list=Object.values(officeSlips||{}).filter(d=>d&&d.finalizedAt&&d.periodStart).map(d=>({key:d.staffId||d.name||'?',start:String(d.periodStart).slice(0,10),end:String(d.periodEnd||d.periodStart).slice(0,10),fin:String(d.finalizedAt),
+    gross:n(d.standardPay)+n(d.holidayPay)+n(d.paidLeave)+n(d.bonus)+n(d.thirteenthMonth)+n(d.otherPay)+n(d.bondGain)}));
+  const kept={};
+  list.sort((a,b)=>b.fin.localeCompare(a.fin)).forEach(r=>{
+    kept[r.key]=kept[r.key]||[];
+    const clash=kept[r.key].find(o=>daysBetween(r.start>o.start?r.start:o.start, r.end<o.end?r.end:o.end)>=1);
+    if(!clash){ kept[r.key].push(r); add(r.start.slice(0,7),'office',r.gross); }
+  });
+  // Drivers/helpers: 13th month, bonus, other pay typed on finalized weekly slips (trip pay is already in the trips)
+  Object.values(payrollSlips||{}).forEach(d=>{ if(d&&d.finalizedAt) add(String(d.finalizedAt).slice(0,7),'extras',n(d.thirteenthMonth)+n(d.bonus)+n(d.otherPay)+n(d.bondGain)); });
+  Object.values(tmStore().ded||{}).forEach(v=>{ const r=v&&v.returned; if(r) add(String(r.date||'').slice(0,7),'extras',n(r.gain)); });
+  return out;
+}
+
+// Which regular monthly bills are entered for a month. Only items that were entered at least once before are expected.
+function sumBillsCheck(ym){
+  if(!OPX.loaded) return null;
+  const used=new Set(OPX.exp.entries.map(e=>e.catId));
+  const cats=OPX.exp.categories.filter(c=>c.active!==false && c.type==='monthly' && used.has(c.id) && !/optional/i.test(c.name||''));
+  const has=new Set(OPX.exp.entries.filter(e=>String(e.date||'').slice(0,7)===ym).map(e=>e.catId));
+  const missing=cats.filter(c=>!has.has(c.id)).map(c=>String(c.name||'').split(' (')[0]);
+  let total=cats.length, got=total-missing.length;
+  if(staff.some(s=>['OFFICE','ADMIN','TECH'].includes(s.position) && s.status==='Active')){
+    total++;
+    if(Object.values(officeSlips||{}).some(d=>d&&d.finalizedAt&&String(d.periodStart||'').slice(0,7)===ym)) got++;
+    else missing.push('Office payroll (no finalized slip)');
+  }
+  return {total,got,missing};
+}
+
+// Where one trip's money is: split by how much of its billing period is paid / waiting / overdue (by amount)
+function sumTripMoney(t){
+  const rs=n(t.rate)+n(t.surcharge); if(!(rs>0)) return null;
+  const m=matchTripPeriod(t);
+  if(m.state==='loading') return {unb:rs,loading:true};
+  if(!m.period) return {unb:rs,unmatched:m.state==='unresolved'};
+  const amt=e=>Math.max(0,n(e.net)-n(e.penalty));
+  const ents=m.period.ents; let tot=ents.reduce((a,e)=>a+amt(e),0); const useCount=!(tot>0); if(useCount) tot=ents.length||1;
+  const r={recv:0,wait:0,over:0,unb:0};
+  ents.forEach(e=>{
+    const share=rs*(useCount?1:amt(e))/tot;
+    if(e.status==='paid') r.recv+=share;
+    else if(e.status==='submitted') { if(entryIsOverdue(e)) r.over+=share; else r.wait+=share; }
+    else r.unb+=share;
+  });
+  return r;
+}
+
+// ---------- charts (plain SVG) ----------
+function sumStackChart(months,series,opts){
+  opts=opts||{};
+  const H=190, top=14, bot=34, barW=Math.max(18,Math.min(46,520/Math.max(1,months.length)-14)), gap=opts.pair?6:0;
+  const groupW=(opts.pair?barW*2+gap:barW)+22, left=58, W=left+months.length*groupW+10;
+  const tot=months.map((m,i)=>series.reduce((a,s)=>a+Math.max(0,s.values[i]||0),0));
+  const pairTot=opts.pair?months.map((m,i)=>opts.pair.values[i]||0):[];
+  const maxV=Math.max(1,...tot,...pairTot), y=v=>top+(H-top-bot)*(1-v/maxV);
+  let g='';
+  [0,.5,1].forEach(f=>{ const v=maxV*f, yy=y(v); g+=`<line x1="${left}" x2="${W}" y1="${yy}" y2="${yy}" stroke="var(--border)" stroke-width="1"/><text x="${left-6}" y="${yy+3}" text-anchor="end" font-size="10" fill="var(--text3)">${fmtK(v)}</text>`; });
+  months.forEach((m,i)=>{
+    const x0=left+i*groupW+11;
+    if(opts.pair){ const v=opts.pair.values[i]||0; g+=`<rect x="${x0}" y="${y(v)}" width="${barW}" height="${Math.max(0,y(0)-y(v))}" fill="${opts.pair.color}" rx="2"><title>${sumMonthLbl(m)} · ${opts.pair.name}: ₱${fmt(v)}</title></rect>`; }
+    const xs=opts.pair?x0+barW+gap:x0; let acc=0;
+    series.forEach(s=>{ const v=Math.max(0,s.values[i]||0); if(!v) return; const y1=y(acc+v), y0=y(acc); g+=`<rect x="${xs}" y="${y1}" width="${barW}" height="${Math.max(0,y0-y1)}" fill="${s.color}"><title>${sumMonthLbl(m)} · ${s.name}: ₱${fmt(v)}</title></rect>`; acc+=v; });
+    const cx=x0+(opts.pair?barW+gap/2:barW/2);
+    g+=`<text x="${cx}" y="${H-bot+14}" text-anchor="middle" font-size="10" fill="var(--text2)">${sumMonthShort(m)}</text>`;
+    if(opts.below){ const v=opts.below.values[i]; if(v!=null) g+=`<text x="${cx}" y="${H-bot+27}" text-anchor="middle" font-size="10" font-weight="700" fill="${v>=0?'var(--green)':'var(--red)'}">${v>=0?'':'−'}${fmtK(Math.abs(v))}</text>`; }
+  });
+  return `<div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="max-width:100%;height:auto;min-width:${Math.min(W,420)}px">${g}</svg></div>`;
+}
+function sumLegend(items){ return `<div class="sum-legend">${items.map(([c,l])=>`<span><i style="background:${c}"></i>${l}</span>`).join('')}</div>`; }
+
+const SUMC={recv:'#1a8c52',wait:'#2563eb',over:'#c0392b',unb:'#b8bfcc',rev:'#9fd3b4',trip:'#e8a33d',pay:'#c77b2a',co:'#7c3aed'};
+
+function renderMoneySections(scoped){
+  if(currentRole!=='owner') return;
+  loadOpexForSummary(); // background, re-renders when ready
+  const today=localISO(new Date()), thisM=today.slice(0,7);
+  const byM={};
+  scoped.forEach(t=>{ const mo=String(t.tripStartDate||'').slice(0,7); if(mo.length===7) (byM[mo]=byM[mo]||[]).push(t); });
+  const months=Object.keys(byM).sort();
+  const real=sumRealCosts();
+  const warn={noRate:0,noCost:0,unmatched:0,loading:false};
+
+  // ---- per month figures ----
+  const rows=months.map(m=>{
+    const r={m,trips:logicalTripCount(byM[m]),rev:0,tripCost:0,pay:0,recv:0,wait:0,over:0,unb:0};
+    byM[m].forEach(t=>{
+      const c=computeAll(t); r.rev+=c.rs; r.tripCost+=c.expenses; r.pay+=c.staffPay;
+      if(!(c.rs>0)) warn.noRate++;
+      if(c.rs>0 && !(c.expenses>0)) warn.noCost++;
+      const mm=sumTripMoney(t);
+      if(mm){ r.recv+=mm.recv||0; r.wait+=mm.wait||0; r.over+=mm.over||0; r.unb+=mm.unb||0;
+        if(mm.loading) warn.loading=true;
+        if(mm.unmatched && daysBetween(t.tripStartDate,today)>60) warn.unmatched++; }
+    });
+    r.tripProfit=r.rev-r.tripCost-r.pay;
+    r.est=r.rev*OPEX_RATE;
+    // Company costs are time-based (rent, salaries): count only the days of this month that the view covers
+    r.cover=sumMonthCover(m);
+    r.realFull=real?((real[m]||{}).total||0):null;
+    r.real=real?r.realFull*r.cover:null;
+    r.realParts=real?(real[m]||{total:0,entered:0,repairs:0,office:0,extras:0}):null;
+    r.useReal=r.real!=null && r.real>=r.est;
+    r.co=r.useReal?r.real:r.est;
+    r.net=r.tripProfit-r.co;
+    r.vat=r.rev*VAT_RATE;
+    r.bills=sumBillsCheck(m);
+    r.current=m===thisM;
+    return r;
+  });
+  const S=f=>rows.reduce((a,r)=>a+(r[f]||0),0);
+  const T={rev:S('rev'),tripCost:S('tripCost'),pay:S('pay'),tripProfit:S('tripProfit'),est:S('est'),co:S('co'),net:S('net'),vat:S('vat'),recv:S('recv'),wait:S('wait'),over:S('over'),unb:S('unb'),trips:rows.reduce((a,r)=>a+r.trips,0)};
+  T.real=real?S('real'):null;
+  const marg=v=>T.rev>0?(v/T.rev*100).toFixed(1)+'%':'—';
+
+  // ---- top cards ----
+  const card=(l,v,s,c)=>`<div class="sum-card"><div class="l">${l}</div><div class="v" style="color:${c||'var(--text)'}">${v}</div>${s?`<div class="s">${s}</div>`:''}</div>`;
+  document.getElementById('sum-top').innerHTML=
+    card('Revenue',sumP(T.rev),`${T.trips} trips · before VAT`,'var(--text)')+
+    card('Received',sumP(T.recv),T.rev>0?Math.round(T.recv/T.rev*100)+'% of revenue':'', SUMC.recv)+
+    card('Still to collect',sumP(T.wait+T.over),T.over>0?`<span style="color:${SUMC.over};font-weight:700">${sumP(T.over)} overdue</span>`:'nothing overdue', SUMC.wait)+
+    card('Not billed yet',sumP(T.unb),'trips done, no invoice yet','var(--text2)')+
+    card('Net profit',sumP(T.net),`${marg(T.net)} of revenue · after ALL costs`, T.net>=0?'var(--green)':'var(--red)')+
+    card('VAT collected for BIR',sumP(T.vat),'12% on top of revenue — not EMELCO\'s money','var(--text2)');
+
+  // ---- 1. money ----
+  let h='';
+  if(!billingPeriods) h+=`<div class="sum-howto">${billingLoadFailed?'⚠ Billing could not be read, so everything shows as "not billed". Refresh later.':'Loading payment status from Billing…'}</div>`;
+  h+=`<div class="sum-howto"><b>How to read:</b> each bar is one month of trips (by trip date). <b style="color:${SUMC.recv}">Green</b> = client already paid. <b style="color:${SUMC.wait}">Blue</b> = invoice sent, not due yet. <b style="color:${SUMC.over}">Red</b> = invoice sent and past due date — chase these. <b style="color:#8a93a6">Grey</b> = trip done but not invoiced yet. Older months should be almost all green. Amounts are before VAT; the cash you actually receive is about 10% more (12% VAT − 2% withholding).</div>`;
+  h+=sumLegend([[SUMC.recv,'Received'],[SUMC.wait,'Waiting (not due)'],[SUMC.over,'Overdue'],[SUMC.unb,'Not billed']]);
+  h+=sumStackChart(months,[{name:'Received',color:SUMC.recv,values:rows.map(r=>r.recv)},{name:'Waiting',color:SUMC.wait,values:rows.map(r=>r.wait)},{name:'Overdue',color:SUMC.over,values:rows.map(r=>r.over)},{name:'Not billed',color:SUMC.unb,values:rows.map(r=>r.unb)}]);
+  h+=`<table class="sum-tbl" style="margin-top:8px"><thead><tr><th>Month</th><th>Revenue</th><th>Received</th><th>Waiting</th><th>Overdue</th><th>Not billed</th><th>% received</th></tr></thead><tbody>`+
+    rows.slice().reverse().map(r=>`<tr><td>${sumMonthLbl(r.m)}</td><td>₱${fmt(r.rev)}</td><td style="color:${SUMC.recv}">₱${fmt(r.recv)}</td><td style="color:${SUMC.wait}">${r.wait?'₱'+fmt(r.wait):'—'}</td><td style="color:${SUMC.over};font-weight:${r.over?700:400}">${r.over?'₱'+fmt(r.over):'—'}</td><td style="color:var(--text2)">${r.unb?'₱'+fmt(r.unb):'—'}</td><td>${r.rev>0?Math.round(r.recv/r.rev*100)+'%':'—'}</td></tr>`).join('')+
+    `<tr class="tot"><td>Total</td><td>₱${fmt(T.rev)}</td><td>₱${fmt(T.recv)}</td><td>₱${fmt(T.wait)}</td><td>₱${fmt(T.over)}</td><td>₱${fmt(T.unb)}</td><td>${T.rev>0?Math.round(T.recv/T.rev*100)+'%':'—'}</td></tr></tbody></table>`;
+  document.getElementById('sum-money').innerHTML=h;
+
+  // ---- 2. profit ----
+  h=`<div class="sum-howto"><b>How to read:</b> for each month the <b style="color:#3f9a68">light green bar</b> is revenue; the stacked bar next to it is everything it cost: <b style="color:${SUMC.trip}">trip costs</b> (diesel, toll, food…), <b style="color:${SUMC.pay}">driver &amp; helper pay</b>, and <b style="color:${SUMC.co}">company costs</b> (office salaries, rent, utilities, truck repairs, registration, 13th month…). The number under each month is the <b>net profit</b>: green = made money, red = lost money. When the cost bar is shorter than the revenue bar, the month made money.<br><b>Company costs:</b> the app uses the <b>higher</b> of what is entered in Expenses and the 25% estimate. If bills are entered late, profit only looks lower for a while — never falsely better. For this month (and months cut by the period buttons) only the days covered are counted. VAT is left out: it is collected for BIR.</div>`;
+  h+=sumLegend([[SUMC.rev,'Revenue'],[SUMC.trip,'Trip costs'],[SUMC.pay,'Driver & helper pay'],[SUMC.co,'Company costs']]);
+  h+=sumStackChart(months,[{name:'Trip costs',color:SUMC.trip,values:rows.map(r=>r.tripCost)},{name:'Driver & helper pay',color:SUMC.pay,values:rows.map(r=>r.pay)},{name:'Company costs',color:SUMC.co,values:rows.map(r=>r.co)}],{pair:{name:'Revenue',color:SUMC.rev,values:rows.map(r=>r.rev)},below:{values:rows.map(r=>r.net)}});
+  const tag=r=>r.real==null?'':r.useReal?`<span class="sum-tag" style="background:rgba(124,58,237,.12);color:${SUMC.co}">real</span>`:`<span class="sum-tag" style="background:rgba(212,130,10,.15);color:#a8660a">25% est.</span>`;
+  const billsCell=r=>{ if(!r.bills) return '—'; const ok=r.bills.got>=r.bills.total; const t=r.bills.missing.length?'Missing: '+r.bills.missing.join(', '):'All regular bills entered';
+    return `<span title="${t.replace(/"/g,'&quot;')}" style="cursor:help;color:${ok?'var(--green)':r.current?'var(--text2)':'#b54708'};font-weight:700">${r.bills.got}/${r.bills.total}${ok?' ✓':''}</span>${r.current?'<span style="font-size:9px;color:var(--text3)"> so far</span>':''}`; };
+  h+=`<div style="overflow-x:auto"><table class="sum-tbl" style="margin-top:8px"><thead><tr><th>Month</th><th>Revenue</th><th>Trip costs</th><th>Driver/helper pay</th><th title="Revenue − trip costs − driver/helper pay">Trip profit</th><th title="What is entered in Expenses, Fleet repairs and Payroll">Company costs entered</th><th>25% estimate</th><th>Company costs used</th><th>Net profit</th><th>Margin</th><th title="Regular monthly bills entered in Expenses — hover for what is missing">Bills entered</th></tr></thead><tbody>`+
+    rows.slice().reverse().map(r=>`<tr><td>${sumMonthLbl(r.m)}${r.cover<0.999?` <span class="sum-tag" style="background:var(--bg3);color:var(--text2)" title="Company costs counted for ${Math.round(r.cover*new Date(+r.m.slice(0,4),+r.m.slice(5,7),0).getDate())} of ${new Date(+r.m.slice(0,4),+r.m.slice(5,7),0).getDate()} days">${r.current?'so far':'part month'}</span>`:''}</td><td>₱${fmt(r.rev)}</td><td>₱${fmt(r.tripCost)}</td><td>₱${fmt(r.pay)}</td><td>₱${fmt(r.tripProfit)}</td>
+      <td title="${r.realParts?`${r.cover<0.999?'Whole month ₱'+fmt(r.realFull)+', counted '+Math.round(r.cover*100)+'% for the days in this view · ':''}Expenses ₱${fmt(r.realParts.entered)} · Truck repairs ₱${fmt(r.realParts.repairs)} · Office payroll ₱${fmt(r.realParts.office)} · 13th month/bonus (drivers & helpers) ₱${fmt(r.realParts.extras)}`:''}" style="cursor:help">${r.real==null?'—':'₱'+fmt(r.real)}</td><td style="color:var(--text2)">₱${fmt(r.est)}</td><td style="font-weight:700">₱${fmt(r.co)}${tag(r)}</td>
+      <td style="font-weight:700;color:${r.net>=0?'var(--green)':'var(--red)'}">₱${fmt(r.net)}</td><td>${r.rev>0?(r.net/r.rev*100).toFixed(1)+'%':'—'}</td><td>${billsCell(r)}</td></tr>`).join('')+
+    `<tr class="tot"><td>Total</td><td>₱${fmt(T.rev)}</td><td>₱${fmt(T.tripCost)}</td><td>₱${fmt(T.pay)}</td><td>₱${fmt(T.tripProfit)}</td><td>${T.real==null?'—':'₱'+fmt(T.real)}</td><td>₱${fmt(T.est)}</td><td>₱${fmt(T.co)}</td><td style="color:${T.net>=0?'var(--green)':'var(--red)'}">₱${fmt(T.net)}</td><td>${marg(T.net)}</td><td></td></tr></tbody></table></div>`;
+  h+=`<div style="font-size:11px;color:var(--text2);margin-top:8px">Hover "Company costs entered" for its breakdown, and "Bills entered" for what is missing. VAT collected in this period: ₱${fmt(T.vat)} — shown separately because it is paid to BIR (less the VAT on your own purchases).</div>`;
+  document.getElementById('sum-profit').innerHTML=h;
+
+  // ---- 3. not included ----
+  const items=[];
+  if(OPX.error) items.push(`<b>Expenses could not be read</b> (${esc(OPX.error)}) — company costs use the 25% estimate for every month.`);
+  else if(!OPX.loaded) items.push('Loading Expenses… company costs use the 25% estimate until it arrives.');
+  if(OPX.loaded && !fleetMaintLoaded) items.push('<b>Truck repairs (Fleet log) could not be read</b> — real company costs may be too low.');
+  const estMonths=rows.filter(r=>r.real!=null && !r.useReal && !r.current);
+  if(estMonths.length) items.push(`<b>Using the 25% estimate</b> (entered costs are lower — probably not all entered yet): ${estMonths.map(r=>sumMonthShort(r.m)).join(', ')}.`);
+  rows.filter(r=>!r.current && r.bills && r.bills.missing.length && r.bills.got>0).forEach(r=>items.push(`<b>${sumMonthLbl(r.m)}</b>: ${r.bills.got} of ${r.bills.total} regular bills entered — missing ${esc(r.bills.missing.join(', '))}.`));
+  const none=rows.filter(r=>!r.current && r.bills && r.bills.got===0 && r.bills.total>0);
+  if(none.length) items.push(`<b>No regular bills entered at all</b>: ${none.map(r=>sumMonthShort(r.m)).join(', ')}.`);
+  const cur=rows.find(r=>r.current); if(cur && cur.bills && cur.bills.missing.length) items.push(`<b>${sumMonthLbl(cur.m)} (this month, still running)</b>: ${cur.bills.got} of ${cur.bills.total} regular bills entered so far.`);
+  if(warn.noRate) items.push(`<b>${warn.noRate} trip(s) have no rate</b> — their revenue is ₱0 here.`);
+  if(warn.noCost) items.push(`<b>${warn.noCost} trip(s) have no diesel or trip costs entered</b> — their profit looks too high.`);
+  if(warn.unmatched) items.push(`<b>${warn.unmatched} trip(s) older than 60 days have a cut-off that matches no billing period</b> — check for a typo (they show as "not billed").`);
+  const always=['Truck purchases and big projects (Capital tab) — kept out so one month is not distorted. Truck <b>installments</b> are included if entered in Expenses as Truck financing.',
+    'Loan repayments (the borrowed amount itself), owner\'s personal money and money put into the business.',
+    'Income tax. The 2% withheld by clients is normally credited against EMELCO\'s income tax — confirm with your accountant.',
+    'VAT — shown separately as "collected for BIR".'];
+  document.getElementById('sum-missing-count').textContent=items.length?`${items.length} thing(s) to check`:'nothing missing found';
+  document.getElementById('sum-missing').innerHTML=
+    (items.length?`<div style="font-size:12px;font-weight:700;margin-bottom:6px;color:#b54708">To check for this period</div><ul class="sum-miss">${items.map(x=>`<li>${x}</li>`).join('')}</ul>`:`<div style="font-size:12px;color:var(--green);margin-bottom:10px">✓ Nothing missing found for this period.</div>`)+
+    `<div style="font-size:12px;font-weight:700;margin:10px 0 6px;color:var(--text2)">Never included in profit (by design)</div><ul class="sum-miss" style="color:var(--text2)">${always.map(x=>`<li>${x}</li>`).join('')}</ul>`;
+}
+
+// ---- 4. cut-offs folded by month ----
+function renderCutoffsByMonth(scoped){
+  const MO={JAN:1,FEB:2,MAR:3,APR:4,MAY:5,JUN:6,JUL:7,JULY:7,AUG:8,SEP:9,SEPT:9,OCT:10,NOV:11,DEC:12};
+  const keyMonth=co=>{ const m=String(co).match(/^([A-Z]+)\.?\s*\d{1,2}.*?,\s*(\d{4})$/); if(!m||!MO[m[1]]) return ''; let y=+m[2]; const cross=String(co).match(/^([A-Z]+)\.\d{2}-([A-Z]+)\./); if(cross&&MO[cross[2]]<MO[cross[1]]) y--; return y+'-'+String(MO[m[1]]).padStart(2,'0'); };
+  const byCo={};
+  scoped.forEach(t=>{ const k=(t.cutoff||'').trim()||'(No Cut-off)'; (byCo[k]=byCo[k]||[]).push(t); });
+  const groups={};
+  Object.keys(byCo).forEach(k=>{ const gm=k==='(No Cut-off)'?'none':(keyMonth(k)||'other'); (groups[gm]=groups[gm]||[]).push(k); });
+  const statusOf=list=>{ const r={recv:0,wait:0,over:0,unb:0}; list.forEach(t=>{ const m=sumTripMoney(t); if(m){ r.recv+=m.recv||0; r.wait+=m.wait||0; r.over+=m.over||0; r.unb+=m.unb||0; } }); return r; };
+  const badge=r=>{ const tot=r.recv+r.wait+r.over+r.unb; if(!(tot>0)) return '<span style="color:var(--text3)">—</span>';
+    if(r.over>0.5) return `<span style="color:${SUMC.over};font-weight:700">● Overdue ₱${fmtK(r.over)}</span>`;
+    if(r.recv>=tot-0.5) return `<span style="color:${SUMC.recv};font-weight:700">● Paid</span>`;
+    if(r.recv>0.5) return `<span style="color:${SUMC.wait};font-weight:700">● Partly paid (${Math.round(r.recv/tot*100)}%)</span>`;
+    if(r.wait>0.5) return `<span style="color:${SUMC.wait};font-weight:700">● Waiting</span>`;
+    return '<span style="color:var(--text2)">● Not billed</span>'; };
+  const sumRS=list=>list.reduce((a,t)=>a+n(t.rate)+n(t.surcharge),0);
+  const order=Object.keys(groups).filter(g=>g!=='none'&&g!=='other').sort().reverse();
+  if(groups.other) order.push('other'); if(groups.none) order.push('none');
+  const head=`<table class="sum-tbl" style="margin:2px 0 10px"><thead><tr><th>Cut-off</th><th>Trips</th><th>Rate</th><th>Surcharge</th><th>R+S</th><th>VAT 12%</th><th>W/Tax 2%</th><th>Net due</th><th style="text-align:left">Status</th></tr></thead><tbody>`;
+  let first=true;
+  const html=order.map(g=>{
+    const keys=groups[g].slice().sort((a,b)=>parseCutoffSortKey(a)-parseCutoffSortKey(b));
+    const all=keys.flatMap(k=>byCo[k]), rs=sumRS(all), st=statusOf(all);
+    const label=g==='none'?'No cut-off yet':g==='other'?'Other / unreadable cut-off':sumMonthLbl(g);
+    const body=head+keys.map(k=>{ const L=byCo[k], r=L.reduce((a,t)=>a+n(t.rate),0), s=L.reduce((a,t)=>a+n(t.surcharge),0), x=r+s;
+      return `<tr><td style="font-family:'DM Mono',monospace;font-size:10px">${esc(k)}</td><td>${L.length}</td><td>₱${fmt(r)}</td><td>₱${fmt(s)}</td><td style="font-weight:700">₱${fmt(x)}</td><td>₱${fmt(x*.12)}</td><td>₱${fmt(x*.02)}</td><td style="font-weight:700">₱${fmt(x*1.10)}</td><td style="text-align:left;font-family:'Sora',sans-serif">${badge(statusOf(L))}</td></tr>`; }).join('')+`</tbody></table>`;
+    const open=first&&g!=='none'; first=false;
+    return `<details class="sum-mo"${open?' open':''}><summary><span style="font-weight:700">${label}</span><span style="color:var(--text2)">${g==='none'?'':keys.length+' cut-off'+(keys.length===1?'':'s')+' · '}${all.length} trips</span><span style="font-family:'DM Mono',monospace;font-weight:700">₱${fmtK(rs)}</span><span style="font-family:'DM Mono',monospace;color:var(--text2)" title="Net due = R+S + 12% VAT − 2% withholding">net ₱${fmtK(rs*1.10)}</span><span>${badge(st)}</span></summary>${body}</details>`;
+  }).join('');
+  document.getElementById('summary-cutoff').innerHTML=html||'<div style="color:var(--text2);font-size:12px">No trips in this period.</div>';
+}
+function parseCutoffSortKey(co){ const p=parseCutoff(co); if(p) return Number(p.start.replace(/-/g,'')); const m=String(co).match(/^([A-Z]{3})\.(\d{2})-[A-Z]{3}\.\d{2},(\d{4})$/); const MO={JAN:1,FEB:2,MAR:3,APR:4,MAY:5,JUN:6,JUL:7,AUG:8,SEP:9,OCT:10,NOV:11,DEC:12}; return m?(+m[3])*10000+(MO[m[1]]||0)*100+(+m[2]):99999999; }
 
 // ===== STORAGE PAGE =====
 function renderStorageStatus(){
