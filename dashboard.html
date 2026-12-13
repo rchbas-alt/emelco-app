@@ -105,7 +105,7 @@ table.fc tr.tot td{font-weight:700;background:var(--bg3)}
 <div id="toast-box"></div>
 
 <script>
-const APP_VERSION='202611072000'; // Dashboard v2.2 — adds received-last-4-weeks figure
+const APP_VERSION='202612131100'; // Dashboard v2.3 — adds 8-week cash gap and monthly trip costs vs collections
 
 const PROXY_URL='https://emelco-proxy.rchbas.workers.dev';
 const PROXY_SECRET='emelco1254rch';
@@ -224,7 +224,8 @@ function prepTrips(d){
     const dEnt=Array.isArray(t.dieselEntries)?t.dieselEntries.reduce((s,x)=>s+n(x.amount),0):0;
     const diesel=dEnt||(n(t.dieselPrice)*n(t.dieselLiter));
     const cost=diesel+n(t.toll)+n(t.food)+n(t.passway)+n(t.parking)+n(t.checker)+n(t.load)+n(t.gcash)+n(t.maint)+n(t.otherExp)+n(t.manoDrv)+n(t.manoH1)+n(t.manoH2)+n(t.manoOthers)+n(t.drvPay)+n(t.h1Pay)+n(t.h2Pay);
-    return {start:String(t.tripStartDate||'').slice(0,10),rs,diesel,cost,client:t.client||'',status:String(t.status||'').toLowerCase(),cutoff:String(t.cutoff||'').trim()};
+    const pay=n(t.manoDrv)+n(t.manoH1)+n(t.manoH2)+n(t.manoOthers)+n(t.drvPay)+n(t.h1Pay)+n(t.h2Pay);
+    return {start:String(t.tripStartDate||'').slice(0,10),rs,diesel,cost,hasExp:cost-pay>0,client:t.client||'',status:String(t.status||'').toLowerCase(),cutoff:String(t.cutoff||'').trim()};
   }).filter(t=>t.start);
 }
 let PAYM={};
@@ -342,8 +343,8 @@ function fcModel(){
   const scen={};
   ['early','med','late'].forEach(sc=>{
     const sub=months.map(()=>0), un=months.map(()=>0), wk=[0,0,0,0,0,0,0,0]; let laterS=0, laterU=0, n30=0, overdue=0, overdueN=0, wkLater=0;
-    const addWk=(d,v)=>{const w=Math.floor(dDiff(today,d)/7); if(w>=1&&w<=8) wk[w-1]+=v; else if(w>8) wkLater+=v;};
-    subs.forEach(e=>{const d0=dAdd(e.sub,pickLag(e.bu,'s',sc)), od=d0<soon, d=od?soon:d0; if(od){overdue+=e.due;overdueN++;} else addWk(d,e.due); const i=mi[d.slice(0,7)]; if(i===undefined) laterS+=e.due; else sub[i]+=e.due; if(d<=dAdd(today,30)) n30+=e.due;});
+    const addWk=(d,v)=>{const w=Math.floor(dDiff(today,d)/7); if(w>=0&&w<8) wk[w]+=v; else if(w>=8) wkLater+=v;};
+    subs.forEach(e=>{const d0=dAdd(e.sub,pickLag(e.bu,'s',sc)), od=d0<today, d=od?soon:d0; if(od){overdue+=e.due;overdueN++;} else addWk(d,e.due); const i=mi[d.slice(0,7)]; if(i===undefined) laterS+=e.due; else sub[i]+=e.due; if(d<=dAdd(today,30)) n30+=e.due;});
     unb.forEach(e=>{let d=dAdd(e.start,pickLag(e.bu,'t',sc)); const d2=dAdd(today,pickLag(e.bu,'s',sc)); if(d<d2) d=d2; addWk(d,e.due); const i=mi[d.slice(0,7)]; if(i===undefined) laterU+=e.due; else un[i]+=e.due; if(d<=dAdd(today,30)) n30+=e.due;});
     scen[sc]={sub,un,laterS,laterU,n30,overdue,overdueN,wk,wkLater};
   });
@@ -384,7 +385,7 @@ function collectionsCard(){
     return `<div class="fc-row"><span class="m">${fcMonthLbl(m)}</span><span class="fc-track"><i class="rg" style="left:${pct(lo)}%;width:${Math.max(1,pct(hi)-pct(lo))}%"></i><i class="md" style="left:0;width:${pct(v[1])}%"></i></span><span class="v">${compact(v[1])}<small>${compact(lo)} – ${compact(hi)}</small></span></div>`;}).join('');
   const wv=Md.wk.map((v,i)=>[E.wk[i],v,La.wk[i]]), wmx=Math.max(...wv.map(v=>Math.max(...v)),Md.overdue,1), wp=v=>Math.round(v/wmx*100);
   const dl=iso=>{const d=new Date(iso+'T00:00:00Z');return d.getUTCDate()+' '+MONTHS[d.getUTCMonth()];};
-  const wrows=wv.map((v,i)=>{const st=dAdd(M.today,7*(i+1)), lo=Math.min(...v), hi=Math.max(...v);
+  const wrows=wv.map((v,i)=>{const st=dAdd(M.today,7*i), lo=Math.min(...v), hi=Math.max(...v);
     return `<div class="fc-row"><span class="m">${dl(st)}</span><span class="fc-track"><i class="rg" style="left:${wp(lo)}%;width:${Math.max(1,wp(hi)-wp(lo))}%"></i><i class="md" style="left:0;width:${wp(v[1])}%"></i></span><span class="v">${compact(v[1])}<small>${compact(lo)} – ${compact(hi)}</small></span></div>`;}).join('');
   const wlater=Md.wkLater>0?`<div class="fc-row"><span class="m">Later</span><span class="fc-track"></span><span class="v">${compact(Md.wkLater)}</span></div>`:'';
   const odRow=Md.overdue>0?`<div class="fc-row"><span class="m" style="color:#b45309">Overdue</span><span class="fc-track"><i class="md" style="left:0;width:${wp(Md.overdue)}%;background:#eda100"></i></span><span class="v" style="color:#b45309">${compact(Md.overdue)}<small>${Md.overdueN} invoices · past usual pay time · chase now</small></span></div>`:'';
@@ -422,6 +423,71 @@ function cashNeedCard(){
     `</div>`+tbl+
     `<div class="small muted" style="margin-top:10px">Monthly costs ${compact(M.rate)} (${M.used.length?'average of '+M.used.map(m=>MONTHS[Number(m.slice(5))-1]).join(', '):'no complete month of expenses yet'}). New trips are assumed at the recent monthly average: about ${compact(M.avgCost)} of running costs go out each month and the money arrives about 2 months later. Months with missing expense entries make this look better than it is. Full detail is in Expenses → Cushion.</div>`,'wide');
 }
+/* ---------- cash gap: collections vs trip costs incl. driver/helper pay (same rules as the weekly report) ---------- */
+const GAP_W=8, MIN_EXP_SHARE=0.70;
+const mondayOf=d=>dAdd(d,-((new Date(d+'T00:00:00Z').getUTCDay()+6)%7));
+// Weekly trip cost = average of the last 8 full weeks where at least 70% of trips have expenses entered
+function tripRunRate(today){
+  let cost=0, rev=0, used=0; const thisMon=mondayOf(today);
+  for(let k=1;k<=16&&used<GAP_W;k++){
+    const from=dAdd(thisMon,-7*k), to=dAdd(from,6), w=T.list.filter(t=>t.start>=from&&t.start<=to);
+    if(!w.length||w.filter(t=>t.hasExp).length/w.length<MIN_EXP_SHARE) continue;
+    used++; w.forEach(t=>{cost+=t.cost;rev+=t.rs;});
+  }
+  return {cost:used?cost/used:0,rev:used?rev/used:0,used};
+}
+function gapModel(){
+  const today=todayISO(), L=fcLags(), run=tripRunRate(today);
+  const lag=(bu,kind,sc)=>{const o=(L[bu]||L._all)[kind], v=sc==='late'?o.late:o.med;return Math.round(v==null?(kind==='s'?50:60):v);};
+  const typ=Array(GAP_W).fill(0), slow=Array(GAP_W).fill(0);
+  const put=(arr,d,v)=>{const w=Math.floor(dDiff(today,d)/7); if(w>=0&&w<GAP_W) arr[w]+=v;};
+  let overdue=0, overdueN=0;
+  ((D.bill&&D.bill.entries)||[]).filter(e=>!e.voided&&e.status==='submitted'&&e.submitted).forEach(e=>{
+    const due=(n(e.net)-n(e.penalty))*1.10, d=dAdd(e.submitted,lag(e.bu,'s','med'));
+    if(d<today){overdue+=due;overdueN++;return;}   // past usual pay date: shown separately, not counted on
+    put(typ,d,due); put(slow,dAdd(e.submitted,lag(e.bu,'s','late')),due);
+  });
+  T.list.filter(t=>t.status==='completed'&&['CCAC','CMIP','CDI'].includes(t.client)&&!t.cutoff).forEach(t=>{
+    ['med','late'].forEach(sc=>{let d=dAdd(t.start,lag(t.client,'t',sc)); const d2=dAdd(today,lag(t.client,'s',sc)); if(d<d2) d=d2; put(sc==='med'?typ:slow,d,t.rs*1.10);});
+  });
+  // trips still to be run also bring money, but only after the usual trip-to-payment delay
+  [['med',typ],['late',slow]].forEach(([sc,arr])=>{const delay=Math.max(1,Math.round(lag('_all','t',sc)/7)); for(let k=delay;k<GAP_W;k++) arr[k]+=run.rev*1.10;});
+  const other=run.rev*OPEX_RATE;   // 25% company-cost estimate, shown separately from trip costs
+  let cum=0, cumS=0;
+  const weeks=typ.map((v,i)=>{const net=v-run.cost-other; cum+=net; cumS+=slow[i]-run.cost-other; return {from:dAdd(today,7*i),inn:v,out:run.cost,other,net,cum,cumSlow:cumS};});
+  const low=weeks.reduce((a,w)=>w.cum<a.cum?w:a,weeks[0]), lowS=weeks.reduce((a,w)=>w.cumSlow<a.cumSlow?w:a,weeks[0]);
+  return {weeks,low,lowS,overdue,overdueN,run};
+}
+function monthlyGap(){
+  const thisM=todayISO().slice(0,7), out={}, inn={}, rev={};
+  T.list.forEach(t=>{const m=t.start.slice(0,7);out[m]=(out[m]||0)+t.cost;rev[m]=(rev[m]||0)+t.rs;});
+  ((D.bill&&D.bill.entries)||[]).filter(e=>!e.voided&&e.status==='paid'&&e.paidDate).forEach(e=>{const m=monthOf(e.paidDate);inn[m]=(inn[m]||0)+(n(e.net)-n(e.penalty))*1.10;});
+  const ms=[]; for(let i=11;i>=0;i--){const m=addMonths(thisM,-i); if(out[m]) ms.push(m);}
+  return ms.map(m=>{const other=(rev[m]||0)*OPEX_RATE;return {m,inn:inn[m]||0,out:out[m]||0,other,net:(inn[m]||0)-(out[m]||0)-other,partial:m===thisM};});
+}
+const dayLbl=iso=>Number(iso.slice(8,10))+' '+MONTHS[Number(iso.slice(5,7))-1];
+const signed=v=>`<span class="${v<0?'neg':'pos'}">${v<0?'−':'+'}${compact(Math.abs(v))}</span>`;
+function gapCard(){
+  const title='Cash gap — collections vs trip + 25% costs, next 8 weeks';
+  if(!fcReady()) return card(title,loading(D.err.bill?'bill':(D.err.trips?'trips':'exp'),'billing and trips'),'wide');
+  const G=gapModel();
+  if(!G.run.used) return card(title,'<div class="small muted">Not enough weeks with trip expenses entered yet.</div>','wide');
+  const head=G.low.cum<0?`<div class="big neg">Short ${compact(-G.low.cum)}</div><div class="small">lowest point, week of ${dayLbl(G.low.from)}. ${G.lowS.cumSlow<0?'If payments are slow: short '+compact(-G.lowS.cumSlow)+'.':''}</div>`
+    :`<div class="big pos">No shortfall</div><div class="small">the running total stays ahead in all 8 weeks. ${G.lowS.cumSlow<0?'If payments are slow: short '+compact(-G.lowS.cumSlow)+'.':''}</div>`;
+  const rows=G.weeks.map(w=>`<tr><td>${dayLbl(w.from)}</td><td>${compact(w.inn)}</td><td>${compact(w.out)}</td><td>${compact(w.other)}</td><td>${signed(w.net)}</td><td>${signed(w.cum)}</td></tr>`).join('');
+  return card(title,head+`<table class="fc"><thead><tr><th>Week of</th><th>Collect</th><th>Trips</th><th>25%</th><th>+ / −</th><th>Running</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="small muted" style="margin-top:10px">Trip cost includes driver and helper pay: ${compact(G.run.cost)} a week, averaged over ${G.run.used} recent weeks. 25% = company costs estimated at 25% of trip revenue (${compact(G.run.rev*OPEX_RATE)} a week). Running total starts from zero.${G.overdue>0?` Not counted: ${compact(G.overdue)} overdue (${G.overdueN} invoices) — collecting it would narrow the gap.`:''}</div>`,'wide');
+}
+function monthlyGapCard(){
+  const title='Monthly — collections vs trip + 25% costs';
+  if(!D.bill||!D.trips) return card(title,loading(D.err.bill?'bill':'trips','billing and trips'),'wide');
+  const R=monthlyGap(), mx=Math.max(...R.map(r=>Math.max(r.inn,r.out+r.other)),1);
+  const bar=(v,c,v2)=>`<span style="display:flex;height:7px;margin:1px 0"><i style="width:${v/mx*100}%;background:${c}"></i><i style="width:${(v2||0)/mx*100}%;background:#f4b69a"></i></span>`;
+  const rows=R.map(r=>`<div class="fc-row"><span class="m">${fcMonthLbl(r.m)}${r.partial?'*':''}</span><span>${bar(r.inn,'#2a78d6')}${bar(r.out,'#eb6834',r.other)}</span><span class="v">${signed(r.net)}<small>${compact(r.inn)} in<br>${compact(r.out)} trips<br>${compact(r.other)} 25%</small></span></div>`).join('');
+  return card(title,`<div class="small"><span style="color:#2a78d6">■</span> Collections (month paid) &nbsp; <span style="color:#eb6834">■</span> Trip costs incl. pay &nbsp; <span style="color:#f4b69a">■</span> 25% company costs</div>${rows}
+    <div class="small muted" style="margin-top:10px">* month not finished. This is cash in vs cash out, not profit: clients pay months after the trip. Payments for 2025 trips may be missing from Billing, so early 2026 can look further behind than it was.</div>`,'wide');
+}
+
 /* operations cards */
 function tripsTodayCard(){
   if(!D.trips) return card('Trips today',loading('trips','trips'));
@@ -445,7 +511,7 @@ function render(){
   if(!role) return;
   const hello=isOwner()?'Management dashboard':'Operations dashboard';
   let cards;
-  if(isOwner()) cards=revenueCard()+opexCard()+cushionCard()+receivablesCard()+collectionsCard()+cashNeedCard()+truckCostCard()+logCard();
+  if(isOwner()) cards=revenueCard()+opexCard()+cushionCard()+gapCard()+monthlyGapCard()+receivablesCard()+collectionsCard()+cashNeedCard()+truckCostCard()+logCard();
   else cards=tripsTodayCard()+trucksCard()+fuelWeekCard()+expensesLinkCard();
   $('#main').innerHTML=`<div class="title">${hello}</div><div class="sub">Read-only overview · ${new Date().toLocaleDateString('en-PH',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div><div class="grid">${cards}</div>`;
   const pending=isOwner()?['trips','fleet','exp','pay','bill','log']:['trips','fleet'];
