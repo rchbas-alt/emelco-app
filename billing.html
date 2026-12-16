@@ -349,7 +349,7 @@ tr.en-section.clickable:hover td{background:#eceef3}
   <!-- UNBILLED -->
   <div class="page" id="page-unbilled">
     <div class="stats-row" id="ub-stats" style="grid-template-columns:repeat(3,1fr)"></div>
-    <p class="hint">Completed trips (CCAC, CMIP, CDI) with no <strong>cutoff</strong> assigned yet — the office marks a trip's cutoff when it's actually grouped into a submission. "Expected" = trip Rate + Surcharge as logged (raw). "Expected (Net of VAT/WHT)" applies the same VAT 12% / WHT 2% used elsewhere in billing — this is the figure totals and CSV export use. <span id="ub-caveat"></span></p>
+    <p class="hint">Completed trips (all billing BUs) with no <strong>cutoff</strong> assigned yet — the office marks a trip's cutoff when it's actually grouped into a submission. "Expected" = trip Rate + Surcharge as logged (raw). "Expected (Net of VAT/WHT)" applies the same VAT 12% / WHT 2% used elsewhere in billing — this is the figure totals and CSV export use. <span id="ub-caveat"></span></p>
     <div class="toolbar">
       <span class="muted" id="ub-coverage"></span>
       <div class="spacer"></div>
@@ -525,10 +525,19 @@ tr.en-section.clickable:hover td{background:#eceef3}
    Entry model: one row per BU + SBU + TYPE + Trip Start/End period.
    SI# is an optional field on an entry, not a grouping key.
    ============================================================ */
-const APP_VERSION = '202612031100'; // Year rollover prep: Overview + Entries year selectors, Net billing label follows the selected year (was fixed '2026'); neutral titles.
-// prev: '202610241900';
+const APP_VERSION = '202612161940'; // Trips now load for every BU in billing (Setup list + entries) instead of a fixed CCAC/CMIP/CDI list — fixes FAST showing 0 trips in the trip-vs-billing check.
+// prev: '202612031100';
 const CLIENT   = 'CCAC';
-const UNBILLED_CLIENTS = ['CCAC','CMIP','CDI']; // sister companies under the same billing process — trip-level BU shown per row, not split into separate pages
+const DEFAULT_CLIENTS = ['CCAC','CMIP','CDI']; // always included
+// Clients whose trips we load = defaults + every BU in the BU/SBU Setup list + every BU used on a billing entry.
+// Adding a new BU in Setup is therefore enough — no code edit needed.
+let UNBILLED_CLIENTS = DEFAULT_CLIENTS.slice();
+function billingClients(){
+  const s=new Set(DEFAULT_CLIENTS);
+  (STATE.bus||[]).forEach(b=>{ const n=String(b&&b.name||'').trim().toUpperCase(); if(n) s.add(n); });
+  (STATE.entries||[]).forEach(e=>{ const n=String(e&&e.bu||'').trim().toUpperCase(); if(n) s.add(n); });
+  return [...s];
+}
 const YEAR     = 2026;
 const VAT_RATE = 0.12, WHT_RATE = 0.02;
 // How far a logged cheque amount may sit from the entries' total before it counts as a
@@ -739,7 +748,7 @@ async function boot(){
   if(!STATE.bus.length) seedBUs();
   try{
     const got=await cloudGetJSON(TRIPS_API);
-    if(!got.__missing){ const c=got.data; TRIPS=(c.trips||[]).filter(t=>UNBILLED_CLIENTS.includes(String(t.client||'').toUpperCase())); }
+    if(!got.__missing){ const c=got.data; UNBILLED_CLIENTS=billingClients(); TRIPS=(c.trips||[]).filter(t=>UNBILLED_CLIENTS.includes(String(t.client||'').toUpperCase())); }
   }catch(e){ console.warn('trips load failed',e.message); }
   renderAll();
 }
@@ -1375,7 +1384,7 @@ function renderOverview(){
     <div class="stat-card overdue" style="cursor:pointer" onclick="switchTab('unbilled')" title="Jump to Unbilled">
       <div class="stat-label">No cutoff assigned</div>
       <div class="stat-value">₱${peso(noCutoffTotal)}</div>
-      <div class="stat-sub">${noCutoffTrips.length} completed trips (CCAC/CMIP/CDI) — click to view</div>
+      <div class="stat-sub">${noCutoffTrips.length} completed trips (${UNBILLED_CLIENTS.join('/')}) — click to view</div>
     </div>
     <div class="stat-card processing" title="In processing + No cutoff assigned — total value still with the client, not yet in hand">
       <div class="stat-label">Rolling Capital</div>
