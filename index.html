@@ -1074,6 +1074,20 @@ body.role-operations .fin-only{display:none!important}
         <div class="form-group"><label class="form-label">H1 Pay</label><input type="number" class="form-input" id="f-h1-pay" placeholder="0" min="0" oninput="computeFormulas()"></div>
         <div class="form-group"><label class="form-label">H2 Pay</label><input type="number" class="form-input" id="f-h2-pay" placeholder="0" min="0" oninput="computeFormulas()"></div>
         <div class="form-group"><label class="form-label">Tot Staff Pay <span class="tag tag-formula">FORMULA</span></label><input type="text" class="form-input calc" id="f-tot-staff" readonly placeholder="0.00"></div>
+        <div class="form-group" style="grid-column:span 4">
+          <label class="form-label" style="display:flex;align-items:center;gap:6px;cursor:pointer">
+            <input type="checkbox" id="f-solo-flag" onchange="toggleSolo()" style="width:16px;height:16px">
+            ⚑ Solo trip — driver went alone (no helper). Split the Driver Pay into two parts
+          </label>
+          <div id="f-solo-wrap" style="display:none;margin-top:6px;padding:8px 10px;border:1px solid var(--border);border-radius:8px">
+            <div class="form-grid form-grid-3">
+              <div class="form-group"><label class="form-label">Driver part</label><input type="number" class="form-input" id="f-solo-drv" placeholder="0" min="0" oninput="soloSum()"></div>
+              <div class="form-group"><label class="form-label">Helper-work part</label><input type="number" class="form-input" id="f-solo-hlp" placeholder="0" min="0" oninput="soloSum()"></div>
+              <div class="form-group"><label class="form-label">= Driver Pay (total)</label><input type="text" class="form-input calc" id="f-solo-total" readonly placeholder="0"></div>
+            </div>
+            <div style="font-size:11px;color:var(--text2);margin-top:4px">The two parts add up to Driver Pay above. Payslips show a solo flag and the helper-work total.</div>
+          </div>
+        </div>
       </div>
     </div>
     <div class="form-section">
@@ -1386,7 +1400,7 @@ let currentPage=1;
 const PAGE_SIZE=50;
 
 // ===== APP VERSION =====
-const APP_VERSION = '202612182200'; // 13th Month: now actual trip pay ÷ 12 (fixed-rate kept as grey reference), new Solo trips column. Previous: New Summary: where the money is (paid/waiting/overdue/not billed), real profit after all costs (higher of real vs 25%), what is not included, cut-offs folded by month. Also: Year-rollover safety: dates use Philippine local time (not UTC, which was 8h behind before 8am); a save clash now merges both people's changes instead of losing one. Previous: '202612121340' Year-end settlement: 13th month, Bond (+return %) and bonus against CA; Apply to payslip
+const APP_VERSION = '202612182330'; // Solo trip entry: tick on the trip form splits Driver Pay into driver part + helper-work part (Driver Pay stays the total); solo flag + helper-work total on payslips (screen, print, bulk). Previous: 13th Month: now actual trip pay ÷ 12 (fixed-rate kept as grey reference), new Solo trips column. Previous: New Summary: where the money is (paid/waiting/overdue/not billed), real profit after all costs (higher of real vs 25%), what is not included, cut-offs folded by month. Also: Year-rollover safety: dates use Philippine local time (not UTC, which was 8h behind before 8am); a save clash now merges both people's changes instead of losing one. Previous: '202612121340' Year-end settlement: 13th month, Bond (+return %) and bonus against CA; Apply to payslip
 // prev: '202612111930'; Trip form availability: plate/driver/helper lists grouped 🟢 available / 🟠 already on a trip that day / 🔴 under repair, with a warning box (never blocks save). Previous: + version-gate fix (currentName was undefined, so the block screen and green Publish button never appeared). + MR/CV group counters saved in the data file (survive archiving). Year rollover prep: continuous week numbers (2027 Wk1 = week 54, shown as '2027 Wk 1'), Year filter on trips, year-grouped payroll week pickers, 13th Month year selector + year-scoped rates/bonus/paid, per-year payroll history totals; neutral titles.
 // prev: '202611142240'; // 13th Month: Paid column + Paid/Still-to-pay cards + CSV download; new Owner-only CA & Bond report tab with critical flags. Earlier: 13th Month: per-person driver/helper rate overrides (blank = default). Earlier: 13th Month & Bonus Report tab (Owner): trip-rate-based 13th month for drivers/helpers + standard-pay-based for office/admin/tech, per-person discretionary bonus, total cost view, print; Staff tab 13th month column. Previous: Payment status dots (matches billing.html's own period logic), fully-paid periods collapse into a summary row (Collapse/Expand all, chevron toggle), dupe UI simplified (EXACT/SIMILAR now small badges, no banner), per-BU client badge colors
 // prev: '202609172000'; // Added DR # and Trip Ticket as toggleable columns (off by default, on in Billing check/Operations presets); DR # added to search (trip ticket was already searchable)
@@ -2609,6 +2623,31 @@ function computeWeek(){
   document.getElementById('f-week-fri').value=ts?computeWeekFriThu(ts):'';
   document.getElementById('f-week-mon').value=ts?computeWeekMonSun(ts):'';
 }
+// ---- Solo trip: driver went alone; Driver Pay = driver part + helper-work part ----
+function applySoloUI(){
+  const on=document.getElementById('f-solo-flag').checked;
+  document.getElementById('f-solo-wrap').style.display=on?'':'none';
+  const dp=document.getElementById('f-drv-pay'); dp.readOnly=on; dp.style.opacity=on?'.7':'';
+  const tot=document.getElementById('f-solo-total');
+  if(tot) tot.value=on?fmt(n(document.getElementById('f-solo-drv').value)+n(document.getElementById('f-solo-hlp').value)):'';
+}
+function toggleSolo(){
+  const cb=document.getElementById('f-solo-flag');
+  if(cb.checked && (document.getElementById('f-h1').value||document.getElementById('f-h2').value)){
+    cb.checked=false; applySoloUI();
+    toast('Solo trip means no helper - clear Helper 1 / Helper 2 first','error'); return;
+  }
+  if(cb.checked){
+    const a=document.getElementById('f-solo-drv'), b=document.getElementById('f-solo-hlp'), dp=document.getElementById('f-drv-pay');
+    if(!a.value && !b.value && dp.value) a.value=dp.value;   // start from the Driver Pay already typed
+    soloSum();
+  } else { applySoloUI(); computeFormulas(); }
+}
+function soloSum(){
+  const sum=n(document.getElementById('f-solo-drv').value)+n(document.getElementById('f-solo-hlp').value);
+  document.getElementById('f-drv-pay').value=sum||'';
+  applySoloUI(); computeFormulas();
+}
 function computeFormulas(){
   const t=readForm();const c=computeAll(t);
   document.getElementById('f-rs').value=fmt(c.rs);
@@ -2983,6 +3022,8 @@ function resolveGroupId(flagChecked, prefix, field, radioName, linkSelectId, exi
 }
 function readForm(){
   const noDriverFlag=document.getElementById('f-no-driver-flag').checked;
+  const soloFlag=document.getElementById('f-solo-flag').checked;
+  const soloDrv=soloFlag?n(document.getElementById('f-solo-drv').value):0, soloHlp=soloFlag?n(document.getElementById('f-solo-hlp').value):0;
   const noDriverReason=document.getElementById('f-no-driver-reason').value.trim();
   let genRemarksVal=document.getElementById('f-gen-remarks').value;
   if(noDriverFlag&&noDriverReason){
@@ -2999,6 +3040,7 @@ function readForm(){
   return{
     id:editingId||genId(),
     noDriverFlag, noDriverReason,
+    soloFlag, soloDrv, soloHlp,
     code:document.getElementById('f-code').value,
     dispatchedDate:document.getElementById('f-dispatched').value,
     tripStartDate:document.getElementById('f-tripstart').value,
@@ -3025,7 +3067,7 @@ function readForm(){
     manoH1:n(document.getElementById('f-mano-h1').value),
     manoH2:n(document.getElementById('f-mano-h2').value),
     manoOthers:n(document.getElementById('f-mano-others').value),
-    drvPay:n(document.getElementById('f-drv-pay').value),
+    drvPay:soloFlag?(soloDrv+soloHlp):n(document.getElementById('f-drv-pay').value),
     h1Pay:n(document.getElementById('f-h1-pay').value),
     h2Pay:n(document.getElementById('f-h2-pay').value),
     caDrv:n(document.getElementById('f-ca-drv').value),
@@ -3065,6 +3107,10 @@ function fillForm(t){
   ensurePlateOption(t.plate);
   for(const[id,val]of Object.entries(ids)){ const el=document.getElementById(id); if(el) el.value=val||''; }
   document.getElementById('f-no-driver-flag').checked=!!t.noDriverFlag;
+  document.getElementById('f-solo-flag').checked=!!t.soloFlag;
+  document.getElementById('f-solo-drv').value=t.soloFlag?(t.soloDrv||''):'';
+  document.getElementById('f-solo-hlp').value=t.soloFlag?(t.soloHlp||''):'';
+  applySoloUI();
   document.getElementById('f-no-driver-reason').value=t.noDriverReason||'';
   document.getElementById('f-no-driver-reason-wrap').style.display=t.noDriverFlag?'':'none';
   document.getElementById('f-fwd-flag').checked=!!t.isFWD;
@@ -3083,6 +3129,7 @@ function fillForm(t){
 function clearForm(){
   document.querySelectorAll('#trip-modal .form-input:not(.readonly):not(.calc), #trip-modal .form-select, #trip-modal .form-textarea').forEach(el=>{el.value='';});
   document.getElementById('f-no-driver-flag').checked=false;
+  document.getElementById('f-solo-flag').checked=false; applySoloUI();
   document.getElementById('f-fwd-flag').checked=false;
   document.getElementById('f-milkrun-flag').checked=false;
   document.getElementById('f-milkrun-group-wrap').style.display='none';
@@ -3131,6 +3178,8 @@ function saveTrip(){
     if(!t.driver){toast('Driver required','error');return;}
     if(!t.plate){toast('Plate required','error');return;}
   }
+  if(t.soloFlag && (t.h1||t.h2)){ toast('Solo trip cannot have a Helper 1 / Helper 2 - untick Solo or clear the helper','error'); return; }
+  if(t.soloFlag && !(t.soloDrv>0 || t.soloHlp>0)){ toast('Solo trip: enter the Driver part and the Helper-work part','error'); return; }
   const rolesFilled=[t.driver,t.h1,t.h2].filter(Boolean);
   const rolesSet=new Set(rolesFilled);
   if(rolesSet.size!==rolesFilled.length){
@@ -4920,6 +4969,7 @@ function importCSVFile(file){
             if(Array.isArray(existingTrip.dieselEntries)) t.dieselEntries=existingTrip.dieselEntries;
             if(Array.isArray(existingTrip.drops)) t.drops=existingTrip.drops;
             if(existingTrip.noDriverFlag){ t.noDriverFlag=existingTrip.noDriverFlag; t.noDriverReason=existingTrip.noDriverReason; }
+            if(existingTrip.soloFlag && Math.abs(n(t.drvPay)-(n(existingTrip.soloDrv)+n(existingTrip.soloHlp)))<0.01){ t.soloFlag=true; t.soloDrv=existingTrip.soloDrv; t.soloHlp=existingTrip.soloHlp; }
             if(!t.tripKey && existingTrip.tripKey) t.tripKey=existingTrip.tripKey;
             Object.assign(existingTrip,t);
             if(oldCode!==existingTrip.code){
@@ -5572,7 +5622,7 @@ function viewTripHistory(){
       <td style="font-size:11px">${r.trip.area||'—'}</td>
       <td style="font-size:11px" title="${r.trip.destination||''}">${shortenDest(r.trip.destination)}</td>
       <td style="text-align:center;font-size:11px">${dropCount(r.trip)}</td>
-      <td class="num-cell">₱${fmt(r.pay)}</td>
+      <td class="num-cell">₱${fmt(r.pay)}${soloTag(r)}</td>
       <td class="num-cell">₱${fmt(r.mano)}</td>
       <td class="num-cell" style="color:var(--red)">₱${fmt(r.ca)}</td>
     </tr>`;
@@ -5885,6 +5935,24 @@ function renderPayrollTrend(){
   }).join('');
 }
 
+// Solo trips on payslips: flag on the driver's trip line + a total line
+function soloTag(r){
+  if(!r || r.pos!=='D') return '';
+  const t=r.trip;
+  if(t.soloFlag) return `<div style="font-size:9px;font-weight:600;color:#b9770e;white-space:nowrap" title="Solo trip - driver went alone">⚑ SOLO · driver ₱${fmt(n(t.soloDrv))} + helper work ₱${fmt(n(t.soloHlp))}</div>`;
+  if(!t.h1 && !t.h2) return `<div style="font-size:9px;color:#888;white-space:nowrap">no helper</div>`;
+  return '';
+}
+function soloTotals(rows){
+  let c=0,hw=0,dp=0;
+  (rows||[]).forEach(r=>{ if(r.pos==='D' && r.trip.soloFlag){ c++; hw+=n(r.trip.soloHlp); dp+=n(r.trip.soloDrv); } });
+  return {count:c, helper:hw, driver:dp};
+}
+function soloSummaryHTML(rows){
+  const t=soloTotals(rows);
+  if(!t.count) return '';
+  return `<div style="font-size:11px;margin:4px 0 10px;padding:5px 8px;border:1px solid #b9770e;color:#7d5a0b;background:#fdf6e7">⚑ <b>Solo trips this period: ${t.count}</b> - the Pay above includes ₱${fmt(t.helper)} for helper work (driver part ₱${fmt(t.driver)}).</div>`;
+}
 function getTripRowsForPerson(weekNum, name){
   const wt=trips.filter(t=>String(t.weekFri)===String(weekNum));
   const rows=[];
@@ -5961,7 +6029,7 @@ function renderPaySlip(){
       <td style="font-size:11px">${r.trip.area||'—'}</td>
       <td style="font-size:11px" title="${r.trip.destination||''}">${shortenDest(r.trip.destination)}</td>
       <td style="text-align:center;font-size:11px">${dropCount(r.trip)}</td>
-      <td class="num-cell">₱${fmt(r.pay)}</td>
+      <td class="num-cell">₱${fmt(r.pay)}${soloTag(r)}</td>
       <td class="num-cell">₱${fmt(r.mano)}</td>
       <td class="num-cell" style="color:var(--red)">₱${fmt(r.ca)}</td>
     </tr>`;
@@ -6004,6 +6072,7 @@ function renderPaySlip(){
       </tr></tfoot>
     </table>
   </div>
+  ${soloSummaryHTML(tripRows)}
 
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
     <div>
@@ -6167,7 +6236,9 @@ function collectSlipData(){
     otherPay:n(g('sl-otherpay')), otherPayRemark:g('sl-otherpay-remark').trim(),
     thirteenthMonth:n(g('sl-13th')), bonus:n(g('sl-bonus')),
     ca13:n(g('sl-ca13')), bondToCa:n(g('sl-bondca')), caBonus:n(g('sl-cabonus')), bondPct:n(document.getElementById('slip-modal-body').dataset.bondPct),
-    remarks:g('sl-remarks')
+    remarks:g('sl-remarks'),
+    soloTrips:soloTotals(getTripRowsForPerson(currentSlipWeek,currentSlipName)).count,
+    soloHelperPay:soloTotals(getTripRowsForPerson(currentSlipWeek,currentSlipName)).helper
   };
 }
 
@@ -6322,7 +6393,7 @@ function printPaySlip(){
       <td>${r.trip.area||'—'}</td>
       <td>${shortenDest(r.trip.destination)}</td>
       <td style="text-align:center">${dropCount(r.trip)}</td>
-      <td style="text-align:right">₱${fmt(r.pay)}</td>
+      <td style="text-align:right">₱${fmt(r.pay)}${soloTag(r)}</td>
       <td style="text-align:right">₱${fmt(r.mano)}</td>
       <td style="text-align:right;color:#c0392b">₱${fmt(r.ca)}</td>
     </tr>`;
@@ -6404,6 +6475,7 @@ function printPaySlip(){
     </tr></tfoot>
   </table>
 
+  ${soloSummaryHTML(tripRows)}
   <div class="two-col">
     <div>
       <div class="section-title">Earnings</div>
@@ -6456,7 +6528,7 @@ function buildBulkSlipHTML(weekNum, name, saved){
     totPay+=r.pay; totMano+=r.mano; totCA+=r.ca;
     const otherName=r.pos==='D'?(r.trip.h1||'—'):(r.trip.driver||'—');
     const otherLabel=r.pos==='D'?'Helper':'Driver';
-    return `<tr><td>${fmtDate(r.trip.tripStartDate)}</td><td style="text-align:center;font-weight:700">${r.pos}</td><td>${otherLabel}: ${otherName}</td><td>${r.trip.plate||'—'}</td><td>${r.trip.client||'—'}</td><td>${r.trip.area||'—'}</td><td>${shortenDest(r.trip.destination)}</td><td style="text-align:center">${dropCount(r.trip)}</td><td style="text-align:right">₱${fmt(r.pay)}</td><td style="text-align:right">₱${fmt(r.mano)}</td><td style="text-align:right;color:#c0392b">₱${fmt(r.ca)}</td></tr>`;
+    return `<tr><td>${fmtDate(r.trip.tripStartDate)}</td><td style="text-align:center;font-weight:700">${r.pos}</td><td>${otherLabel}: ${otherName}</td><td>${r.trip.plate||'—'}</td><td>${r.trip.client||'—'}</td><td>${r.trip.area||'—'}</td><td>${shortenDest(r.trip.destination)}</td><td style="text-align:center">${dropCount(r.trip)}</td><td style="text-align:right">₱${fmt(r.pay)}${soloTag(r)}</td><td style="text-align:right">₱${fmt(r.mano)}</td><td style="text-align:right;color:#c0392b">₱${fmt(r.ca)}</td></tr>`;
   }).join('')||'<tr><td colspan="11" style="text-align:center;color:#888;padding:8px">No trips this period.</td></tr>';
   const gross=totPay+totMano+n(d.otherPay)+n(d.thirteenthMonth)+n(d.bonus);
   const totalDed=totCA+n(d.ca13)+n(d.caBonus)+n(d.caRequest)+n(d.sss)+n(d.philhealth)+n(d.pagibig)+n(d.rent)+n(d.electric)+n(d.water)+n(d.phone)+n(d.bond)+n(d.otherDeduction);
@@ -6495,6 +6567,7 @@ function buildBulkSlipHTML(weekNum, name, saved){
     <table><thead><tr><th>Date</th><th>Pos</th><th>Crew</th><th>Plate</th><th>Client</th><th>Area</th><th>Destination</th><th style="text-align:center">Drops</th><th style="text-align:right">Pay</th><th style="text-align:right">Mano</th><th style="text-align:right">CA Trip</th></tr></thead>
     <tbody>${tripHtml}</tbody>
     <tfoot><tr class="total-row"><td colspan="8">TOTAL</td><td style="text-align:right">₱${fmt(totPay)}</td><td style="text-align:right">₱${fmt(totMano)}</td><td style="text-align:right;color:#c0392b">₱${fmt(totCA)}</td></tr></tfoot></table>
+    ${soloSummaryHTML(tripRows)}
     <div class="two-col">
       <div><div class="section-title">Earnings</div><table><tbody>${earnRows}</tbody><tfoot><tr class="total-row"><td>Gross Pay</td><td style="text-align:right">₱${fmt(gross)}</td></tr></tfoot></table></div>
       <div><div class="section-title">Deductions</div><table><tbody>${dedRows}</tbody><tfoot><tr class="total-row"><td>Total Deductions</td><td style="text-align:right;color:#c0392b">₱${fmt(totalDed)}</td></tr></tfoot></table></div>
