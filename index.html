@@ -624,7 +624,7 @@ body.role-operations .fin-only{display:none!important}
       <div class="guide-step"><div class="step-num">💰</div><div class="step-content"><div class="step-title">Payroll</div><div class="step-desc">Weekly driver &amp; helper pay slips. Trip pay pulls in automatically for the selected week; deductions (CA, bond, phone, utilities, government) are entered on the slip, and finalizing posts them to the Ledger.</div></div></div>
       <div class="guide-step"><div class="step-num">📒</div><div class="step-content"><div class="step-title">Ledger</div><div class="step-desc">Live running balances per staff: Cash Advance owed, Bond savings, phone installments and utilities. Every movement is logged with who recorded it and from which device.</div></div></div>
       <div class="guide-step"><div class="step-num">📊</div><div class="step-content"><div class="step-title">Summary &amp; Office Payroll (Owner only)</div><div class="step-desc">Financial summaries and Office Payroll are visible to the Owner account only. Office Payroll shows two blocks — <strong>Weekly (Mon–Sat)</strong> for Mechanics/Tech/Monitoring and <strong>Semi-monthly (1–15 / 16–end)</strong> for Office Admin — one row per person with Pending/Finalized status; set a person's <strong>Pay Frequency</strong> in the Staff tab edit form (blank = default for position). Click <strong>History</strong> on a row for their 2026 slips with gross, deductions (hover for breakdown), net and year total. If you don't see these tabs, that's by design — not a bug.</div></div>
-      <div class="guide-step"><div class="step-num">🎁</div><div class="step-content"><div class="step-title">13th Month (Owner only)</div><div class="step-desc">Live 13th month &amp; bonus cost report. Each driver/helper gets their actual trip pay for the year (driver pay + helper pay, no Mano or extras) ÷ 12. The driver/helper rates are kept only as a grey reference (old fixed-rate method) and the Solo trips column shows trips done with no helper. Office / admin / mechanic staff get their standard pay on finalized Office Payroll slips ÷ 12. Add a discretionary bonus per person; the top cards show the total cost to EMELCO, and Print / PDF or Download CSV makes a copy. The Paid column turns green by itself once a payslip with a 13th Month amount is finalized (⚠ if the amount differs from today's figure), and the Paid so far / Still to pay cards follow it. The Staff tab also shows each person's 13th month so far.</div></div></div>
+      <div class="guide-step"><div class="step-num">🎁</div><div class="step-content"><div class="step-title">13th Month (Owner only)</div><div class="step-desc">Live 13th month &amp; bonus cost report. Each driver/helper gets (actual trip pay for the year − solo adjustment) ÷ 12 (driver pay + helper pay, no Mano or extras; solo adjustment = ₱600 per solo trip by default, taken off the driver's pay). The driver/helper rates are kept only as a grey reference (old fixed-rate method) and the Solo trips column shows trips done with no helper. Office / admin / mechanic staff get their standard pay on finalized Office Payroll slips ÷ 12. Add a discretionary bonus per person; the top cards show the total cost to EMELCO, and Print / PDF or Download CSV makes a copy. The Paid column turns green by itself once a payslip with a 13th Month amount is finalized (⚠ if the amount differs from today's figure), and the Paid so far / Still to pay cards follow it. The Staff tab also shows each person's 13th month so far.</div></div></div>
       <div class="guide-step"><div class="step-num">📉</div><div class="step-content"><div class="step-title">CA &amp; Bond report (Owner only)</div><div class="step-desc">Overall CA and Bond situation of all staff from the Ledger, with people flagged to chase. CRITICAL: CA is more than their Bond, or Idle/Resigned and still owing, or an Active person with no CA repayment for 8 weeks. WATCH: CA over half of Bond, or borrowed more than repaid in the last 4 weeks. Each row also shows the 13th month still due, so you can see who could repay from it. Download CSV or Print / PDF for a copy; "Flagged only" shows just the people to chase.</div></div></div></div>
     </div>
 
@@ -1400,7 +1400,7 @@ let currentPage=1;
 const PAGE_SIZE=50;
 
 // ===== APP VERSION =====
-const APP_VERSION = '202612182330'; // Solo trip entry: tick on the trip form splits Driver Pay into driver part + helper-work part (Driver Pay stays the total); solo flag + helper-work total on payslips (screen, print, bulk). Previous: 13th Month: now actual trip pay ÷ 12 (fixed-rate kept as grey reference), new Solo trips column. Previous: New Summary: where the money is (paid/waiting/overdue/not billed), real profit after all costs (higher of real vs 25%), what is not included, cut-offs folded by month. Also: Year-rollover safety: dates use Philippine local time (not UTC, which was 8h behind before 8am); a save clash now merges both people's changes instead of losing one. Previous: '202612121340' Year-end settlement: 13th month, Bond (+return %) and bonus against CA; Apply to payslip
+const APP_VERSION = '202612191215'; // 13th Month: per-person solo adjustment box (blank = default 600). Previous: 13th Month: solo adjustment (default 600 per solo trip, editable) taken off driver pay before ÷ 12; new Solo adj. column. Previous: Solo trip entry: tick on the trip form splits Driver Pay into driver part + helper-work part (Driver Pay stays the total); solo flag + helper-work total on payslips (screen, print, bulk). Previous: 13th Month: now actual trip pay ÷ 12 (fixed-rate kept as grey reference), new Solo trips column. Previous: New Summary: where the money is (paid/waiting/overdue/not billed), real profit after all costs (higher of real vs 25%), what is not included, cut-offs folded by month. Also: Year-rollover safety: dates use Philippine local time (not UTC, which was 8h behind before 8am); a save clash now merges both people's changes instead of losing one. Previous: '202612121340' Year-end settlement: 13th month, Bond (+return %) and bonus against CA; Apply to payslip
 // prev: '202612111930'; Trip form availability: plate/driver/helper lists grouped 🟢 available / 🟠 already on a trip that day / 🔴 under repair, with a warning box (never blocks save). Previous: + version-gate fix (currentName was undefined, so the block screen and green Publish button never appeared). + MR/CV group counters saved in the data file (survive archiving). Year rollover prep: continuous week numbers (2027 Wk1 = week 54, shown as '2027 Wk 1'), Year filter on trips, year-grouped payroll week pickers, 13th Month year selector + year-scoped rates/bonus/paid, per-year payroll history totals; neutral titles.
 // prev: '202611142240'; // 13th Month: Paid column + Paid/Still-to-pay cards + CSV download; new Owner-only CA & Bond report tab with critical flags. Earlier: 13th Month: per-person driver/helper rate overrides (blank = default). Earlier: 13th Month & Bonus Report tab (Owner): trip-rate-based 13th month for drivers/helpers + standard-pay-based for office/admin/tech, per-person discretionary bonus, total cost view, print; Staff tab 13th month column. Previous: Payment status dots (matches billing.html's own period logic), fully-paid periods collapse into a summary row (Collapse/Expand all, chevron toggle), dupe UI simplified (EXACT/SIMILAR now small badges, no banner), per-BU client badge colors
 // prev: '202609172000'; // Added DR # and Trip Ticket as toggleable columns (off by default, on in Billing check/Operations presets); DR # added to search (trip ticket was already searchable)
@@ -6754,7 +6754,7 @@ function renderOfficeHistory(s){
 // Read-only over trips and finalized office slips; the only data it writes is the two
 // trip rates and the per-person discretionary bonus amounts (store PR_KEYS.th13, synced
 // with the payroll cloud file, newest _u wins per record).
-//   Trip-paid (drivers/helpers): 13th = actual trip pay (drvPay/h1Pay/h2Pay) / 12  [changed 2026-12-18; fixed-rate figure kept as reference only]
+//   Trip-paid (drivers/helpers): 13th = (actual trip pay (drvPay/h1Pay/h2Pay) - solo adjustment) / 12  [changed 2026-12-18/19; solo adjustment default 600 per no-helper driver trip, or the recorded soloHlp; fixed-rate figure kept as reference only]
 //   Salaried (office/admin/tech): 13th = standard pay on finalized slips this year / 12
 // ============================================================
 let TM_YEAR=String(new Date().getFullYear());
@@ -6790,13 +6790,14 @@ function mergeThirteenth(cloud){
 function tmBuild(){
   const st=tmStore();
   const rd=n(st.rates[tmRK('driver')]), rh=n(st.rates[tmRK('helper')]);
+  const sdRaw=st.rates[tmRK('solo')]; const soloDedRate=(sdRaw===undefined||String(sdRaw).trim()==='')?600:n(sdRaw);   // solo-trip adjustment per trip (default 600)
   loadOfficeSlips(); loadPayrollSlips();
   const bonusOf=k=>n((st.bonus[k]||{}).amt);
   const byName={}; staff.forEach(s=>{ if(s.name) byName[s.name]=s; });
   const tp={};
   const get=name=>{
     const s=byName[name], key=s?s.id:'name:'+name;
-    return tp[key]||(tp[key]={key,name,s:s||null,drv:0,hlp:0,earn:0,earnD:0,earnH:0,solo:0});
+    return tp[key]||(tp[key]={key,name,s:s||null,drv:0,hlp:0,earn:0,earnD:0,earnH:0,solo:0,soloRec:0,soloPays:[]});
   };
   trips.forEach(t=>{
     if(String(t.tripStartDate||'').slice(0,4)!==TM_YEAR) return;
@@ -6809,7 +6810,7 @@ function tmBuild(){
       const pay=w.role==='driver'?n(t.drvPay):w.role==='h1'?n(t.h1Pay):w.role==='h2'?n(t.h2Pay):0;
       if(!(pay>0)) return;
       const p=get(w.name);
-      if(w.role==='driver'){ p.drv++; p.earnD+=pay; if(noHelper) p.solo++; } else { p.hlp++; p.earnH+=pay; }
+      if(w.role==='driver'){ p.drv++; p.earnD+=pay; if(noHelper){ p.solo++; if(t.soloFlag&&n(t.soloHlp)>0) p.soloRec+=Math.min(n(t.soloHlp),pay); else p.soloPays.push(pay); } } else { p.hlp++; p.earnH+=pay; }
       p.earn+=pay;
     });
   });
@@ -6827,9 +6828,11 @@ function tmBuild(){
     const ov=st.prate[tmYK(p.key)]||{};
     const hasD=String(ov.d==null?'':ov.d).trim()!=='', hasH=String(ov.h==null?'':ov.h).trim()!=='';
     const erd=hasD?n(ov.d):rd, erh=hasH?n(ov.h):rh;   // person's own rate wins; blank = default
-    const drv13=p.earnD/12, hlp13=p.earnH/12;            // 13th month = actual trip pay ÷ 12 (no Mano, no extras, before CA/deductions)
+    const hasS=String(ov.s==null?'':ov.s).trim()!=='', ers=hasS?n(ov.s):soloDedRate;   // person's own solo adjustment wins; blank = default
+    const soloDed=p.soloRec+p.soloPays.reduce((a,x)=>a+Math.min(ers,x),0);
+    const drv13=(p.earnD-soloDed)/12, hlp13=p.earnH/12;   // 13th month = (actual trip pay − solo adjustment) ÷ 12 (no Mano, no extras, before CA/deductions)
     const rateTh=(p.drv*erd+p.hlp*erh)/12;               // old fixed-rate figure, kept for reference only
-    return {...p, bkey:tmYK('trip:'+p.key), erd, erh, hasD, hasH, ovD:hasD?ov.d:'', ovH:hasH?ov.h:'', drv13, hlp13, th:drv13+hlp13, ref:rateTh,
+    return {...p, bkey:tmYK('trip:'+p.key), erd, erh, hasD, hasH, hasS, ers, ovS:hasS?ov.s:'', soloDed, ovD:hasD?ov.d:'', ovH:hasH?ov.h:'', drv13, hlp13, th:drv13+hlp13, ref:rateTh,
             bonus:bonusOf(tmYK('trip:'+p.key)), status:p.s?p.s.status:'Not in Staff',
             paid:paidWeekly(p.name).amt, paidDate:paidWeekly(p.name).date};
   }).sort((a,b)=>b.earn-a.earn || a.name.localeCompare(b.name));
@@ -6859,7 +6862,7 @@ function tmBuild(){
     const o=staffMap[r.s.id]||(staffMap[r.s.id]={th:0,bonus:0,paid:0});
     o.th+=r.th; o.bonus+=r.bonus; o.paid+=r.paid;
   });
-  return {rd,rh,tripRows,salRows,T,staffMap};
+  return {rd,rh,soloDedRate,tripRows,salRows,T,staffMap};
 }
 function tmBadge(status){
   const cls=['Active','On Call','Idle','Resigned'].includes(status)?statusBadgeClass(status):'status-badge-idle';
@@ -6884,10 +6887,11 @@ function tmReportHTML(m,print){
   let h='';
   h+=`<div style="font-size:12px;color:var(--text2,#666);margin-bottom:10px">${print?'':`<select class="filter-select" onchange="tmSetYear(this.value)" title="Choose the 13th month year" style="margin-right:8px">${tmYears().map(y=>`<option value="${y}" ${y===TM_YEAR?'selected':''}>${y}</option>`).join('')}</select>`}Year ${TM_YEAR} · live as of ${new Date().toLocaleString('en-PH')} · updates as trips are entered and office slips are finalized</div>`;
   h+=`<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:14px;padding:10px 14px;border:1px solid var(--border,#ccc);border-radius:8px;background:var(--bg3,#f6f6f6)">
-    <strong style="font-size:13px">Reference trip rates</strong>
+    <strong style="font-size:13px">Rates &amp; solo adjustment</strong>
     <label style="font-size:12px">Driver rate / trip ${inp('tm-rate-d','data-r="'+tmRK('driver')+'"',st.rates[tmRK('driver')])}</label>
     <label style="font-size:12px">Helper rate / trip ${inp('tm-rate-h','data-r="'+tmRK('helper')+'"',st.rates[tmRK('helper')])}</label>
-    <span style="font-size:11px;color:var(--text2,#666)">These are the default rates. A person with a different rate (e.g. merit increase) gets their own rate typed in their row below; blank = default. These rates are for reference only. <b>The 13th month is now each person's actual trip pay for the year ÷ 12</b> (driver pay + helper pay on their trips; no Mano, no extra pay, before CA / deductions). The grey Fixed-rate column shows what the old method (trips × rate ÷ 12) would have given.</span>
+    <label style="font-size:12px" title="Taken off a driver's pay for each solo trip (no helper) before dividing by 12. Blank = 600. A person's own amount (box in their row) overrides it. Where a solo trip has its Driver part / Helper-work part entered, the helper-work part is used instead.">Solo adjustment / solo trip ${inp('tm-rate-s','data-r="'+tmRK('solo')+'"',st.rates[tmRK('solo')],'600')}</label>
+    <span style="font-size:11px;color:var(--text2,#666)">These are the default rates. A person with a different rate (e.g. merit increase) gets their own rate typed in their row below; blank = default. Driver / helper rates are for reference only. <b>13th month = (actual trip pay for the year − solo adjustment) ÷ 12</b> (driver pay + helper pay; no Mano, no extra pay, before CA / deductions). Solo adjustment = the amount above taken off a driver's pay for each solo trip (trip with no helper), because that pay includes helper work; where a solo trip has its helper-work part entered, that actual amount is taken off instead. The grey Fixed-rate column shows what the old method (trips × rate ÷ 12) would have given.</span>
   </div>`;
   if(!m.rd && !m.rh) h+=`<div style="font-size:12px;color:var(--red,#c00);margin-bottom:10px">Enter the driver and helper trip rates above — the trip-paid 13th month shows ₱0 until you do.</div>`;
   h+=`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px">
@@ -6904,17 +6908,17 @@ function tmReportHTML(m,print){
   // ---- trip-paid table
   h+=`<h3 style="margin:14px 0 6px;font-size:14px">Drivers &amp; Helpers (trip-paid)</h3>
   <div style="overflow-x:auto"><table class="data-table" style="width:100%"><thead><tr>
-    <th>Name</th><th>Status</th><th style="${R}">Driver trips</th><th style="${R}" title="Driver trips with no helper on the truck">Solo trips</th><th style="${R}" title="Reference only — no longer used for the 13th month">Ref. driver rate</th><th style="${R}">Helper trips</th><th style="${R}" title="Reference only — no longer used for the 13th month">Ref. helper rate</th><th style="${R}">Actual trip earnings</th><th style="${R}" title="Old fixed-rate method (trips × rate ÷ 12), for comparison only">Fixed-rate (ref.)</th><th style="${R}">13th month (earnings ÷ 12)</th><th style="${R}">Bonus</th><th style="${R}">Total</th><th style="${R}">Paid</th></tr></thead><tbody>`;
+    <th>Name</th><th>Status</th><th style="${R}">Driver trips</th><th style="${R}" title="Driver trips with no helper on the truck">Solo trips</th><th style="${R}" title="Reference only — no longer used for the 13th month">Ref. driver rate</th><th style="${R}">Helper trips</th><th style="${R}" title="Reference only — no longer used for the 13th month">Ref. helper rate</th><th style="${R}">Actual trip earnings</th><th style="${R}" title="Taken off for solo trips (no helper) before ÷ 12">Solo adj.</th><th style="${R}" title="Old fixed-rate method (trips × rate ÷ 12), for comparison only">Fixed-rate (ref.)</th><th style="${R}">13th month (earnings ÷ 12)</th><th style="${R}">Bonus</th><th style="${R}">Total</th><th style="${R}">Paid</th></tr></thead><tbody>`;
   m.tripRows.forEach((r,i)=>{
-    const own=r.hasD||r.hasH;
+    const own=r.hasD||r.hasH||r.hasS;
     h+=`<tr${own?' style="background:rgba(244,162,97,.14)"':''}><td style="font-weight:600">${dirEsc(r.name)}${own?' <span title="Has own rate" style="font-size:10px;color:var(--accent,#d68910)">● own rate</span>':''}</td><td>${tmBadge(r.status)}</td>
       <td style="${R}">${r.drv}</td><td style="${R}">${r.solo||'—'}</td><td style="${R}">${print?P(r.erd):inp('tm-pd-'+i,'data-k="'+dirEsc(tmYK(r.key))+'" data-f="d"',r.ovD,String(m.rd||0),74)}</td>
-      <td style="${R}">${r.hlp}</td><td style="${R}">${print?P(r.erh):inp('tm-ph-'+i,'data-k="'+dirEsc(tmYK(r.key))+'" data-f="h"',r.ovH,String(m.rh||0),74)}</td><td style="${R}">${P(r.earn)}</td><td style="${R};color:var(--text2,#666)">${P(r.ref)}</td>
+      <td style="${R}">${r.hlp}</td><td style="${R}">${print?P(r.erh):inp('tm-ph-'+i,'data-k="'+dirEsc(tmYK(r.key))+'" data-f="h"',r.ovH,String(m.rh||0),74)}</td><td style="${R}">${P(r.earn)}</td><td style="${R}">${r.soloDed>0?'−'+P(r.soloDed):'—'}${r.solo>0?(print?`<div style="font-size:10px">${r.solo} solo @ ${P(r.ers)}</div>`:`<div style="font-size:10px;color:var(--text2,#666)">per solo trip ${inp('tm-ps-'+i,'data-k="'+dirEsc(tmYK(r.key))+'" data-f="s"',r.ovS,String(m.soloDedRate),58)}</div>`):''}</td><td style="${R};color:var(--text2,#666)">${P(r.ref)}</td>
       <td style="${R};font-weight:600">${P(r.th)}</td><td style="${R}">${inp('tm-bt-'+i,'data-k="'+dirEsc(r.bkey)+'"',(st.bonus[r.bkey]||{}).amt)}</td><td style="${R};font-weight:700">${P(r.th+r.bonus)}</td><td style="${R}">${payCell(r)}</td></tr>`;
   });
-  if(!m.tripRows.length) h+=`<tr><td colspan="13" style="color:var(--text2,#666)">No trips recorded for ${TM_YEAR}.</td></tr>`;
-  const tt=m.tripRows.reduce((a,r)=>({drv:a.drv+r.drv,solo:a.solo+r.solo,hlp:a.hlp+r.hlp,earn:a.earn+r.earn,ref:a.ref+r.ref,th:a.th+r.th,b:a.b+r.bonus,pd:a.pd+r.paid}),{drv:0,solo:0,hlp:0,earn:0,ref:0,th:0,b:0,pd:0});
-  h+=`<tr style="font-weight:700;border-top:2px solid var(--border,#999)"><td>Subtotal</td><td></td><td style="${R}">${tt.drv}</td><td style="${R}">${tt.solo}</td><td></td><td style="${R}">${tt.hlp}</td><td></td><td style="${R}">${P(tt.earn)}</td><td style="${R}">${P(tt.ref)}</td><td style="${R}">${P(tt.th)}</td><td style="${R}">${P(tt.b)}</td><td style="${R}">${P(tt.th+tt.b)}</td><td style="${R}">${P(tt.pd)}</td></tr>`;
+  if(!m.tripRows.length) h+=`<tr><td colspan="14" style="color:var(--text2,#666)">No trips recorded for ${TM_YEAR}.</td></tr>`;
+  const tt=m.tripRows.reduce((a,r)=>({drv:a.drv+r.drv,solo:a.solo+r.solo,hlp:a.hlp+r.hlp,earn:a.earn+r.earn,sd:a.sd+r.soloDed,ref:a.ref+r.ref,th:a.th+r.th,b:a.b+r.bonus,pd:a.pd+r.paid}),{drv:0,solo:0,hlp:0,earn:0,sd:0,ref:0,th:0,b:0,pd:0});
+  h+=`<tr style="font-weight:700;border-top:2px solid var(--border,#999)"><td>Subtotal</td><td></td><td style="${R}">${tt.drv}</td><td style="${R}">${tt.solo}</td><td></td><td style="${R}">${tt.hlp}</td><td></td><td style="${R}">${P(tt.earn)}</td><td style="${R}">${tt.sd>0?'−'+P(tt.sd):'—'}</td><td style="${R}">${P(tt.ref)}</td><td style="${R}">${P(tt.th)}</td><td style="${R}">${P(tt.b)}</td><td style="${R}">${P(tt.th+tt.b)}</td><td style="${R}">${P(tt.pd)}</td></tr>`;
   h+=`</tbody></table></div>`;
   // ---- salaried table
   h+=`<h3 style="margin:18px 0 6px;font-size:14px">Office / Admin / Mechanic (salaried — standard pay on finalized slips)</h3>
@@ -6929,7 +6933,7 @@ function tmReportHTML(m,print){
   const st2=m.salRows.reduce((a,r)=>({base:a.base+r.base,th:a.th+r.th,b:a.b+r.bonus,pd:a.pd+r.paid}),{base:0,th:0,b:0,pd:0});
   h+=`<tr style="font-weight:700;border-top:2px solid var(--border,#999)"><td>Subtotal</td><td></td><td></td><td></td><td style="${R}">${P(st2.base)}</td><td style="${R}">${P(st2.th)}</td><td style="${R}">${P(st2.b)}</td><td style="${R}">${P(st2.th+st2.b)}</td><td style="${R}">${P(st2.pd)}</td></tr>`;
   h+=`</tbody></table></div>`;
-  h+=`<div style="font-size:11px;color:var(--text2,#666);margin-top:10px">Salaried 13th month counts only finalized slips, so it grows as each pay period is finalized. Holiday pay, leave pay, bonus and other pay on slips are not part of the base. Paid turns on by itself when a payslip with a 13th Month amount is finalized (Payroll or Office Payroll); ⚠ means the amount paid differs from today's figure. Own-rate boxes only change the grey Fixed-rate reference. Solo trips = trips the driver did with no helper (they usually pay more). A trip counts when that person was paid for it (foul, preload-only and unpriced entries are skipped).</div>`;
+  h+=`<div style="font-size:11px;color:var(--text2,#666);margin-top:10px">Salaried 13th month counts only finalized slips, so it grows as each pay period is finalized. Holiday pay, leave pay, bonus and other pay on slips are not part of the base. Paid turns on by itself when a payslip with a 13th Month amount is finalized (Payroll or Office Payroll); ⚠ means the amount paid differs from today's figure. Own-rate boxes only change the grey Fixed-rate reference; the box under Solo adj. sets that person's own solo adjustment per solo trip (blank = default). Solo trips = trips the driver did with no helper (they usually pay more). A trip counts when that person was paid for it (foul, preload-only and unpriced entries are skipped).</div>`;
   h+=tmPlanHTML(m,print);
   return h;
 }
@@ -7175,7 +7179,7 @@ function tm13Note(kind,amt){
     }else{
       const r=m.tripRows.find(x=>x.name===name);
       if(r){
-        calc=r.th; text='Trip pay '+year+' '+P(r.earn)+' ÷ 12 = '+P(r.th);
+        calc=r.th; text=r.soloDed>0 ? '(Trip pay '+year+' '+P(r.earn)+' − solo adj. '+P(r.soloDed)+') ÷ 12 = '+P(r.th) : 'Trip pay '+year+' '+P(r.earn)+' ÷ 12 = '+P(r.th);
       }
     }
   }finally{ TM_YEAR=keep; }
@@ -7360,12 +7364,12 @@ function tmDownloadCSV(filename,rows){
 function tmCSV(){
   if(currentRole==='operations'){ toast('CSV download is for Management','error'); return; }
   const m=tmBuild(), r2=v=>Math.round(v*100)/100;
-  const rows=[['Group','Name','Status','Duty','Driver trips','Driver rate','Helper trips','Helper rate','Actual trip earnings','Standard pay YTD','13th month','Bonus','Total','Paid','Paid date','Balance to pay','CA owed','CA from 13th','Bond saved','Bond return %','Bond with return','CA from Bond','CA from bonus','CA left','Take-home','Bond to return']];
+  const rows=[['Group','Name','Status','Duty','Driver trips','Driver rate','Helper trips','Helper rate','Actual trip earnings','Solo deduction','Standard pay YTD','13th month','Bonus','Total','Paid','Paid date','Balance to pay','CA owed','CA from 13th','Bond saved','Bond return %','Bond with return','CA from Bond','CA from bonus','CA left','Take-home','Bond to return']];
   const plan={}; tmPlanRows(m).forEach(x=>plan[x.bkey]=x);
   const pc=r=>{ const x=plan[r.bkey]; return x?[x.ca,x.c13,x.bond,x.rate,x.bondTotal,x.bondUse,x.cbn,x.caLeft,x.take,x.giveBond]:[]; };
-  m.tripRows.forEach(r=>rows.push(['Drivers & Helpers',r.name,r.status,'',r.drv,r.erd,r.hlp,r.erh,r2(r.earn),'',r2(r.th),r2(r.bonus),r2(r.th+r.bonus),r2(r.paid),r.paidDate,r2(Math.max(0,r.th+r.bonus-r.paid)),...pc(r)]));
-  m.salRows.forEach(r=>rows.push(['Office / Admin / Mechanic',r.name,r.status,r.duty,'','','','','',r2(r.base),r2(r.th),r2(r.bonus),r2(r.th+r.bonus),r2(r.paid),r.paidDate,r2(Math.max(0,r.th+r.bonus-r.paid)),...pc(r)]));
-  rows.push(['TOTAL','','','','','','','','','',r2(m.T.th),r2(m.T.bonus),r2(m.T.grand),r2(m.T.paid),'',r2(m.T.remaining)]);
+  m.tripRows.forEach(r=>rows.push(['Drivers & Helpers',r.name,r.status,'',r.drv,r.erd,r.hlp,r.erh,r2(r.earn),r2(r.soloDed||0),'',r2(r.th),r2(r.bonus),r2(r.th+r.bonus),r2(r.paid),r.paidDate,r2(Math.max(0,r.th+r.bonus-r.paid)),...pc(r)]));
+  m.salRows.forEach(r=>rows.push(['Office / Admin / Mechanic',r.name,r.status,r.duty,'','','','','','',r2(r.base),r2(r.th),r2(r.bonus),r2(r.th+r.bonus),r2(r.paid),r.paidDate,r2(Math.max(0,r.th+r.bonus-r.paid)),...pc(r)]));
+  rows.push(['TOTAL','','','','','','','','','','',r2(m.T.th),r2(m.T.bonus),r2(m.T.grand),r2(m.T.paid),'',r2(m.T.remaining)]);
   tmDownloadCSV('EMELCO_13th_Month_'+TM_YEAR+'_'+localISO(new Date())+'.csv',rows);
 }
 function tmPrint(){
