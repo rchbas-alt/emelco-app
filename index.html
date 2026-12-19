@@ -1210,6 +1210,23 @@ body.role-operations .fin-only{display:none!important}
 </div>
 
 <!-- ====== PAY SLIP MODAL ====== -->
+<div class="modal-overlay" id="th13-modal">
+<div class="modal" style="max-width:780px">
+  <div class="modal-header">
+    <div><div class="modal-title" id="th13-title">13th Month Pay Slip</div><div class="modal-subtitle" id="th13-sub"></div></div>
+    <div class="modal-close" onclick="closeTh13Modal()">✕</div>
+  </div>
+  <div class="modal-body" id="th13-body-x" style="max-height:70vh;overflow-y:auto"></div>
+  <div class="modal-footer" style="justify-content:space-between">
+    <div style="font-size:11px;color:var(--text2)" id="th13-note"></div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-ghost" onclick="th13Print()">🖨 Print / PDF</button>
+      <button class="btn btn-ghost" onclick="closeTh13Modal()">Close</button>
+      <button class="btn btn-primary" onclick="th13Finalize()">💾 Finalize &amp; Save</button>
+    </div>
+  </div>
+</div>
+</div>
 <div class="modal-overlay" id="slip-modal">
 <div class="modal" style="max-width:980px">
   <div class="modal-header">
@@ -1400,7 +1417,7 @@ let currentPage=1;
 const PAGE_SIZE=50;
 
 // ===== APP VERSION =====
-const APP_VERSION = '202612191450'; // 13th Month: unfinalized payslip auto-refreshes the Ready snapshot when the figure moved since Apply (was refilling the old amount). Previous: 202612191235 // 13th Month: combined line for people in both the trip-paid and salaried tables (e.g. trips then yard supervisor). Previous: 13th Month: per-person solo adjustment box (blank = default 600). Previous: 13th Month: solo adjustment (default 600 per solo trip, editable) taken off driver pay before ÷ 12; new Solo adj. column. Previous: Solo trip entry: tick on the trip form splits Driver Pay into driver part + helper-work part (Driver Pay stays the total); solo flag + helper-work total on payslips (screen, print, bulk). Previous: 13th Month: now actual trip pay ÷ 12 (fixed-rate kept as grey reference), new Solo trips column. Previous: New Summary: where the money is (paid/waiting/overdue/not billed), real profit after all costs (higher of real vs 25%), what is not included, cut-offs folded by month. Also: Year-rollover safety: dates use Philippine local time (not UTC, which was 8h behind before 8am); a save clash now merges both people's changes instead of losing one. Previous: '202612121340' Year-end settlement: 13th month, Bond (+return %) and bonus against CA; Apply to payslip
+const APP_VERSION = '202612191900'; // Separate 13th Month payslip (own slip per person; weekly/office slips no longer carry the year-end payout; stale-screen guard). Previous: 202612191820 // Hotfix: payslips no longer auto-fill the 13th month when opened (Fill button only). Previous: 202612191450 // 13th Month: unfinalized payslip auto-refreshes the Ready snapshot when the figure moved since Apply (was refilling the old amount). Previous: 202612191235 // 13th Month: combined line for people in both the trip-paid and salaried tables (e.g. trips then yard supervisor). Previous: 13th Month: per-person solo adjustment box (blank = default 600). Previous: 13th Month: solo adjustment (default 600 per solo trip, editable) taken off driver pay before ÷ 12; new Solo adj. column. Previous: Solo trip entry: tick on the trip form splits Driver Pay into driver part + helper-work part (Driver Pay stays the total); solo flag + helper-work total on payslips (screen, print, bulk). Previous: 13th Month: now actual trip pay ÷ 12 (fixed-rate kept as grey reference), new Solo trips column. Previous: New Summary: where the money is (paid/waiting/overdue/not billed), real profit after all costs (higher of real vs 25%), what is not included, cut-offs folded by month. Also: Year-rollover safety: dates use Philippine local time (not UTC, which was 8h behind before 8am); a save clash now merges both people's changes instead of losing one. Previous: '202612121340' Year-end settlement: 13th month, Bond (+return %) and bonus against CA; Apply to payslip
 // prev: '202612111930'; Trip form availability: plate/driver/helper lists grouped 🟢 available / 🟠 already on a trip that day / 🔴 under repair, with a warning box (never blocks save). Previous: + version-gate fix (currentName was undefined, so the block screen and green Publish button never appeared). + MR/CV group counters saved in the data file (survive archiving). Year rollover prep: continuous week numbers (2027 Wk1 = week 54, shown as '2027 Wk 1'), Year filter on trips, year-grouped payroll week pickers, 13th Month year selector + year-scoped rates/bonus/paid, per-year payroll history totals; neutral titles.
 // prev: '202611142240'; // 13th Month: Paid column + Paid/Still-to-pay cards + CSV download; new Owner-only CA & Bond report tab with critical flags. Earlier: 13th Month: per-person driver/helper rate overrides (blank = default). Earlier: 13th Month & Bonus Report tab (Owner): trip-rate-based 13th month for drivers/helpers + standard-pay-based for office/admin/tech, per-person discretionary bonus, total cost view, print; Staff tab 13th month column. Previous: Payment status dots (matches billing.html's own period logic), fully-paid periods collapse into a summary row (Collapse/Expand all, chevron toggle), dupe UI simplified (EXACT/SIMILAR now small badges, no banner), per-BU client badge colors
 // prev: '202609172000'; // Added DR # and Trip Ticket as toggleable columns (off by default, on in Billing check/Operations presets); DR # added to search (trip ticket was already searchable)
@@ -6083,8 +6100,8 @@ function renderPaySlip(){
         <tr><td style="padding:3px 0">Other Pay <span style="color:var(--text2);font-size:10px">(needs remark)</span></td>
           <td class="num-cell"><input type="number" class="form-input slip-input" id="sl-otherpay" value="${saved.otherPay||''}" placeholder="0" style="width:90px;text-align:right" oninput="updateSlipTotals()"></td></tr>
         <tr><td colspan="2" style="padding:0 0 6px"><input type="text" class="form-input" id="sl-otherpay-remark" value="${saved.otherPayRemark||''}" placeholder="Reason for Other Pay…" style="font-size:11px;width:100%"></td></tr>
-        <tr class="tm-fill"><td colspan="2" style="padding:2px 0 6px">${tmAccess()?'<button type="button" class="btn btn-ghost btn-sm" onclick="tmFillSlip(\'sl\')">🎁 Fill year-end payout</button>':''}</td></tr>
-        <tr><td style="padding:3px 0">13th Month <span style="color:var(--text2);font-size:10px">(designated run only)</span><div id="sl-13note" style="font-size:10px;color:var(--text2)"></div></td>
+        <tr class="tm-fill" style="display:none"><td colspan="2" style="padding:2px 0 6px">${tmAccess()?'<button type="button" class="btn btn-ghost btn-sm" onclick="tmFillSlip(\'sl\')">🎁 Fill year-end payout</button>':''}</td></tr>
+        <tr style="display:none"><td style="padding:3px 0">13th Month <span style="color:var(--text2);font-size:10px">(designated run only)</span><div id="sl-13note" style="font-size:10px;color:var(--text2)"></div></td>
           <td class="num-cell"><input type="number" class="form-input slip-input" id="sl-13th" value="${saved.thirteenthMonth||''}" placeholder="0" style="width:90px;text-align:right" oninput="updateSlipTotals()"></td></tr>
         <tr><td style="padding:3px 0">Bonus</td>
           <td class="num-cell"><input type="number" class="form-input slip-input" id="sl-bonus" value="${saved.bonus||''}" placeholder="0" style="width:90px;text-align:right" oninput="updateSlipTotals()"></td></tr>
@@ -6101,11 +6118,11 @@ function renderPaySlip(){
           </td>
           <td class="num-cell"><input type="number" class="form-input slip-input" id="sl-carequest" value="${saved.caRequest||''}" placeholder="0" style="width:90px;text-align:right" oninput="updateSlipTotals()"></td>
         </tr>
-        <tr><td style="padding:3px 0">CA from 13th Month <div style="font-size:10px;color:var(--text2)">on top of CA Payback</div></td>
+        <tr style="display:none"><td style="padding:3px 0">CA from 13th Month <div style="font-size:10px;color:var(--text2)">on top of CA Payback</div></td>
           <td class="num-cell"><input type="number" class="form-input slip-input" id="sl-ca13" value="${saved.ca13||''}" placeholder="0" style="width:90px;text-align:right" oninput="updateSlipTotals()"></td></tr>
-        <tr><td style="padding:3px 0">CA from Bonus <div style="font-size:10px;color:var(--text2)"></div></td>
+        <tr style="display:none"><td style="padding:3px 0">CA from Bonus <div style="font-size:10px;color:var(--text2)"></div></td>
           <td class="num-cell"><input type="number" class="form-input slip-input" id="sl-cabonus" value="${saved.caBonus||''}" placeholder="0" style="width:90px;text-align:right" oninput="updateSlipTotals()"></td></tr>
-        <tr><td style="padding:3px 0">CA paid from Bond <div style="font-size:10px;color:var(--text2)">not taken from this pay <span id="sl-bondret" style="display:block;color:var(--green);font-weight:700"></span></div></td>
+        <tr style="display:none"><td style="padding:3px 0">CA paid from Bond <div style="font-size:10px;color:var(--text2)">not taken from this pay <span id="sl-bondret" style="display:block;color:var(--green);font-weight:700"></span></div></td>
           <td class="num-cell"><input type="number" class="form-input slip-input" id="sl-bondca" value="${saved.bondToCa||''}" placeholder="0" style="width:90px;text-align:right" oninput="updateSlipTotals()"></td></tr>
         <tr>
           <td style="padding:3px 0">SSS <div>${contribHint('sss')}</div></td>
@@ -6245,6 +6262,7 @@ function collectSlipData(){
 function finalizePaySlip(){
   if(!currentSlipWeek||!currentSlipName) return;
   const data=collectSlipData();
+  if(n(data.thirteenthMonth)>0||n(data.ca13)>0||n(data.bondToCa)>0||n(data.caBonus)>0){ toast('13th month, CA from 13th month and Bond-to-CA are now paid on the separate 13th Month slip (13th Month tab → 🧾 Pay slip)','error'); return; }
   if(data.otherPay>0 && !data.otherPayRemark){ toast('Please add a remark for Other Pay before finalizing','error'); return; }
   if(data.otherDeduction>0 && !data.otherDeductionRemark){ toast('Please add a remark for Other Deduction before finalizing','error'); return; }
   const key=slipKey(currentSlipWeek,currentSlipName);
@@ -6815,11 +6833,15 @@ function tmBuild(){
     });
   });
   // Paid = 13th Month amount typed on a FINALIZED payslip (weekly slips for drivers/helpers)
-  const paidWeekly=name=>{
+  const paidWeekly=(name,bk)=>{
     let amt=0,last='';
     Object.entries(payrollSlips).forEach(([k,d])=>{
       if(!(d&&d.finalizedAt&&d.name===name&&n(d.thirteenthMonth)>0)) return;
       if(weekYearOf(String(k).split('__')[0])!==TM_YEAR) return;   // slip belongs to another year's week
+      amt+=n(d.thirteenthMonth)+n(d.bonus); if(String(d.finalizedAt)>last) last=String(d.finalizedAt);
+    });
+    Object.values(payrollSlips).forEach(d=>{   // separate 13th Month payslips
+      if(!(d&&d.kind==='th13'&&d.finalizedAt&&d.bkey===bk)) return;
       amt+=n(d.thirteenthMonth)+n(d.bonus); if(String(d.finalizedAt)>last) last=String(d.finalizedAt);
     });
     return {amt,date:last.slice(0,10)};
@@ -6834,12 +6856,12 @@ function tmBuild(){
     const rateTh=(p.drv*erd+p.hlp*erh)/12;               // old fixed-rate figure, kept for reference only
     return {...p, bkey:tmYK('trip:'+p.key), erd, erh, hasD, hasH, hasS, ers, ovS:hasS?ov.s:'', soloDed, ovD:hasD?ov.d:'', ovH:hasH?ov.h:'', drv13, hlp13, th:drv13+hlp13, ref:rateTh,
             bonus:bonusOf(tmYK('trip:'+p.key)), status:p.s?p.s.status:'Not in Staff',
-            paid:paidWeekly(p.name).amt, paidDate:paidWeekly(p.name).date};
+            paid:paidWeekly(p.name,tmYK('trip:'+p.key)).amt, paidDate:paidWeekly(p.name,tmYK('trip:'+p.key)).date};
   }).sort((a,b)=>b.earn-a.earn || a.name.localeCompare(b.name));
   const salRows=staff.filter(s=>['OFFICE','ADMIN','TECH'].includes(s.position)).map(s=>{
     const slips=officeSlipsFor(s).filter(d=>String(d.periodStart||'').slice(0,4)===TM_YEAR);
     const base=slips.reduce((a,d)=>a+n(d.standardPay),0);
-    const ps=slips.filter(d=>n(d.thirteenthMonth)>0);
+    const ps=[...slips.filter(d=>n(d.thirteenthMonth)>0), ...Object.values(payrollSlips).filter(d=>d&&d.kind==='th13'&&d.finalizedAt&&d.bkey===tmYK('sal:'+s.id))];
     return {key:s.id, name:s.name, s, duty:s.duty||s.position, status:s.status, slips:slips.length,
             base, th:base/12, bkey:tmYK('sal:'+s.id), bonus:bonusOf(tmYK('sal:'+s.id)),
             paid:ps.reduce((a,d)=>a+n(d.thirteenthMonth)+n(d.bonus),0), paidDate:ps.reduce((a,d)=>String(d.finalizedAt)>a?String(d.finalizedAt):a,'').slice(0,10)};
@@ -6967,9 +6989,11 @@ function tmPlanCalc(t13,bonus,caBal,bondBal,rec,rate){
 }
 function tmSame(a,b){ return ['t13','bonus','ca','rate','c13','bondUse','cbn'].every(k=>Math.abs(n(a[k])-n(b[k]))<0.01); }
 // Finalized slips of this person, this year, that carry the payout
-function tmPaidSlips(name,sal){
-  if(sal){ return officeSlipsFor(sal).filter(d=>String(d.periodStart||'').slice(0,4)===TM_YEAR && tmIsPayout(d)); }
-  return Object.entries(payrollSlips).filter(([k,d])=>d&&d.finalizedAt&&d.name===name&&tmIsPayout(d)&&weekYearOf(String(k).split('__')[0])===TM_YEAR).map(([k,d])=>d);
+function tmPaidSlips(name,sal,bkey){
+  // 13th Month payslips (kind 'th13') are the normal way; older weekly / office slips that carried a payout still count
+  const th=Object.values(payrollSlips||{}).filter(d=>d&&d.kind==='th13'&&d.finalizedAt&&d.bkey===bkey);
+  if(sal){ return [...officeSlipsFor(sal).filter(d=>String(d.periodStart||'').slice(0,4)===TM_YEAR && tmIsPayout(d)), ...th]; }
+  return [...Object.entries(payrollSlips).filter(([k,d])=>d&&d.kind!=='th13'&&d.finalizedAt&&d.name===name&&tmIsPayout(d)&&weekYearOf(String(k).split('__')[0])===TM_YEAR).map(([k,d])=>d), ...th];
 }
 function tmPayDate(){ return String(tmStore().rates[tmRK('payDate')]||(TM_YEAR==='2026'?'2026-12-19':'')); }
 function tmBondPct(){ const v=tmStore().rates[tmRK('bondPct')]; return (v==null||String(v).trim()==='')?TM_DEF_RET:Math.max(0,n(v)); }
@@ -6997,7 +7021,7 @@ function tmPlanRows(m){
   return [...m.tripRows.map(r=>({r,sal:null})), ...m.salRows.map(r=>({r,sal:r.s}))].map(({r,sal})=>{
     const l=ledgerData[r.name]||{};
     const rec=st.ded[r.bkey]||{};
-    const slips=tmPaidSlips(r.name,sal);
+    const slips=tmPaidSlips(r.name,sal,r.bkey);
     const paid=slips.length>0;
     const bondNow=Math.max(0,n(l.bond)), returned=rec.returned||null;
     let c;
@@ -7039,7 +7063,7 @@ function tmPlanHTML(m,print){
     <tr>${th('Amount',grp)}${th('To CA')}${th('Amount',grp)}${th('To CA')}${th('Amount',grp)}${th('To CA')}</tr></thead><tbody>`;
   rows.forEach((x,i)=>{
     const ed=!x.paid && !print, r=x.rec;
-    const badge=x.paid?'<span style="color:var(--green,#1a7f37)">✅ Paid</span>':x.stale?'<span style="color:var(--accent,#d68910)">⚠ Apply again</span>':r.ready?'<span style="color:var(--green,#1a7f37)">✅ Ready</span>':'';
+    const badge=x.paid?'<span style="color:var(--green,#1a7f37)">✅ Paid</span>':'';
     const m13=r.m13||'p', mbn=r.mbn||'a', k=`data-k="${dirEsc(x.bkey)}"`;
     const c13=ed&&x.ca>0&&x.t13>0?`${inp('tm-v13-'+i,k+' data-f="v13"',r.v13??'',54)} ${mode(x,'m13',m13)}${m13==='p'&&x.c13?`<div style="font-size:10px;color:var(--text2,#666)">= ${F(x.c13)}</div>`:''}`:F(x.c13);
     const cbu=ed&&x.ca>0&&x.bond>0?`${inp('tm-bu-'+i,k+' data-f="bu"',r.bu??'',68)}${n(r.bu)>x.bondUse+0.01?`<div style="font-size:10px;color:var(--accent,#d68910)">max ${F(x.bondUse)}</div>`:''}`:F(x.bondUse);
@@ -7047,8 +7071,7 @@ function tmPlanHTML(m,print){
     const cbn=ed&&x.ca>0&&x.bonus>0?`${inp('tm-vbn-'+i,k+' data-f="vbn"',r.vbn??'',54)} ${mode(x,'mbn',mbn)}${mbn==='p'&&x.cbn?`<div style="font-size:10px;color:var(--text2,#666)">= ${F(x.cbn)}</div>`:''}`:F(x.cbn);
     let act='';
     if(!print){
-      if(!x.paid) act+=`<button type="button" class="btn btn-ghost btn-sm" onclick="tmApply(${i})">Apply</button> `;
-      if(r.ready||x.paid) act+=`<button type="button" class="btn btn-ghost btn-sm" onclick="tmOpenSlip(${i})" title="Open payslip">🧾 Slip</button> `;
+      act+=`<button type="button" class="btn btn-ghost btn-sm" onclick="tmOpenSlip(${i})" title="Open the separate 13th Month payslip">🧾 ${x.paid?'Slip':'Pay slip'}</button> `;
       if(x.bondNow>0) act+=`<button type="button" class="btn btn-ghost btn-sm" onclick="tmBondReturned(${i})" title="Press on the day the Bond is actually paid back">Bond paid</button>`;
     }
     const ret=x.returned&&!(x.bondNow>0)?`<span style="color:var(--green,#1a7f37)">✓ ${F(x.returned.amt)}</span><div style="font-size:10px">returned ${tmShort(wkUTC(x.returned.date))}</div>`:F(x.giveBond);
@@ -7084,15 +7107,10 @@ function tmApply(i){
   toast(x.name+' is Ready — payslip will open filled','success');
 }
 function tmOpenSlip(i){
+  if(!tmAccess()) return;
   const x=tmPlanRows(tmBuild())[i]; if(!x) return;
   if(!tmPayDate()){ toast('Choose the payment date first','error'); return; }
-  if(x.sal){
-    const p=getPayFrequency(x.sal)==='semi-monthly'?tmSemi():tmWeeklyOffice();
-    openOfficeSlipFor(x.sal.id,p.start,p.end);
-  }else{
-    const s=findStaffByName(x.name)||{};
-    openPaySlip(x.name, s.position||'DRIVER', tmDrvWeek());
-  }
+  th13Open(x.bkey);
 }
 function tmBondReturned(i){
   if(!tmAccess()) return;
@@ -7100,7 +7118,7 @@ function tmBondReturned(i){
   loadLedger(); const l=getLedger(x.name);
   const saved=tmC(n(l.bond)), pct=tmBondPct(), amt=tmC(saved*(1+pct/100));
   if(!(saved>0)) return;
-  if(x.rec.ready && !x.paid && n(x.rec.ready.bondUse)>0){ toast('Finalize the payslip first — part of this Bond is going to CA','error'); return; }
+  if(!x.paid && n(x.bondUse)>0){ toast('Finalize the 13th Month slip first — part of this Bond is going to CA','error'); return; }
   if(!confirm('Bond returned to '+x.name+'?\n\n₱'+fmt(amt)+' (saved ₱'+fmt(saved)+' + '+pct+'%)\n\nThis sets the Bond balance to zero.')) return;
   addTxn(x.name,'bond','payout',-saved,'Year-end Bond returned ₱'+fmt(amt)+' (saved ₱'+fmt(saved)+' + '+pct+'%)');
   l.bond=0; touchLedger(x.name); saveLedger();
@@ -7113,6 +7131,7 @@ function tmBondReturned(i){
 // Fills the open payslip with the applied decision (nothing is saved until Finalize).
 // auto = called when a slip is opened; otherwise the Fill button.
 function tmFillSlip(kind,auto){
+  if(auto) return; // 2026-12-19: no automatic fill when a slip opens (it re-added the 13th month after finalizing without it) — use the 🎁 Fill button
   if(!auto && !tmAccess()){ toast('Restricted access','error'); return; }
   const off=kind==='os';
   const sal=off?staff.find(x=>x.id===currentOfficeStaffId):null;
@@ -7150,6 +7169,139 @@ function tmFillSlip(kind,auto){
     else if(refreshed) toast('Figures changed since Apply — refreshed to the latest 13th month ₱'+fmt(a.t13)+'. Check, then Finalize','success');
     else toast('Year-end payout filled — check, then Finalize','success');
   } finally { TM_YEAR=keep; }
+}
+// ===== SEPARATE 13TH MONTH PAYSLIP — added 2026-12-19 =====
+// The year-end payout (13th month, bonus, CA taken from them, Bond used for CA) is no longer on the weekly / office payslips.
+// Each person gets their own slip: payrollSlips['th13__'+bkey] with kind:'th13'. Finalizing it moves the Ledger;
+// finalizing again first reverses the previous one. Amounts come live from the 13th Month tab (no "Apply" step).
+function th13Key(bkey){ return 'th13__'+bkey; }
+let th13Cur=null;
+function th13Row(bkey){ const m=tmBuild(); return m.tripRows.find(x=>x.bkey===bkey)||m.salRows.find(x=>x.bkey===bkey)||null; }
+function th13Calc(r,key){
+  loadLedger(); loadPayrollSlips();
+  const prior=payrollSlips[key], was=!!(prior&&prior.finalizedAt);
+  const l=getLedger(r.name);
+  // balances as they were BEFORE this slip (adds back what a previous finalize of the same slip took)
+  const caBefore=tmC(Math.max(0,n(l.ca))+(was?n(prior.ca13)+n(prior.bondToCa)+n(prior.caBonus):0));
+  const bondBefore=tmC(Math.max(0,n(l.bond))+(was?n(prior.bondSaved):0));
+  const c=tmPlanCalc(r.th, r.bonus, caBefore, bondBefore, tmStore().ded[r.bkey]||{});
+  const used=tmSavedUsed(c.bondUse,bondBefore,c.rate);
+  return {...c, was, caBefore, bondBefore, used, gain:tmC(c.bondUse-used), bondReturn:tmC((bondBefore-used)*(1+c.rate/100)),
+          caAfter:tmC(caBefore-c.c13-c.bondUse-c.cbn), take:tmC(c.give13+c.giveBonus)};
+}
+function th13Sig(c){ return [c.t13,c.bonus,c.c13,c.bondUse,c.cbn,c.caBefore,c.bondBefore,c.rate].join('|'); }
+function th13Note(r){
+  const P=v=>'₱'+fmt(v), y=TM_YEAR;
+  if(r.base!=null) return 'Standard pay '+y+' '+P(r.base)+' ÷ 12 = '+P(r.th);
+  return r.soloDed>0 ? '(Trip pay '+y+' '+P(r.earn)+' − solo adj. '+P(r.soloDed)+') ÷ 12 = '+P(r.th) : 'Trip pay '+y+' '+P(r.earn)+' ÷ 12 = '+P(r.th);
+}
+function th13Open(bkey){
+  const r=th13Row(bkey); if(!r){ toast('Person not found','error'); return; }
+  const key=th13Key(bkey);
+  loadPayrollSlips();
+  const prior=payrollSlips[key];
+  th13Cur={bkey,key,name:r.name,openedAt:(prior&&prior.finalizedAt)||'',sig:th13Sig(th13Calc(r,key))};
+  th13Render();
+  document.getElementById('th13-modal').classList.add('open');
+}
+function closeTh13Modal(){ document.getElementById('th13-modal').classList.remove('open'); th13Cur=null; renderTh13(); }
+function th13Render(){
+  const cur=th13Cur; if(!cur) return;
+  const r=th13Row(cur.bkey); if(!r){ toast('Person not found','error'); return; }
+  const c=th13Calc(r,cur.key), P=v=>'₱'+fmt(v);
+  const s=r.s||findStaffByName(r.name)||{};
+  loadPayrollSlips(); const saved=payrollSlips[cur.key]||{};
+  document.getElementById('th13-sub').textContent=r.name+(s.staffId?' · '+s.staffId:'')+' · '+TM_YEAR;
+  const row=(a,b,sub,col)=>`<tr><td style="padding:4px 0">${a}${sub?`<div style="font-size:10px;color:var(--text2)">${sub}</div>`:''}</td><td class="num-cell" style="text-align:right${col?';color:'+col:''}">${b}</td></tr>`;
+  let h=`<div style="font-size:11px;color:var(--text2);margin-bottom:10px">${dirEsc(s.position||'')}${s.duty?' · '+dirEsc(s.duty):''} · Payment date ${dirEsc(tmPayDate())}</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+    <div><div style="font-size:12px;font-weight:700;margin-bottom:6px">Earnings</div><table style="width:100%;font-size:12px">
+      ${row('13th Month',P(c.t13),dirEsc(th13Note(r)))}
+      ${c.bonus>0?row('Bonus',P(c.bonus)):''}
+      <tr style="font-weight:700;border-top:1px solid var(--border)"><td style="padding:6px 0">Gross</td><td class="num-cell" style="text-align:right">${P(c.t13+c.bonus)}</td></tr>
+    </table></div>
+    <div><div style="font-size:12px;font-weight:700;margin-bottom:6px">Deductions</div><table style="width:100%;font-size:12px">
+      ${c.c13>0?row('CA from 13th Month',P(c.c13),'','var(--red)'):''}
+      ${c.cbn>0?row('CA from Bonus',P(c.cbn),'','var(--red)'):''}
+      ${c.bondUse>0?row('CA paid from Bond',P(c.bondUse),'not taken from this pay'):''}
+      <tr style="font-weight:700;border-top:1px solid var(--border)"><td style="padding:6px 0">Total deductions</td><td class="num-cell" style="text-align:right;color:var(--red)">${P(c.c13+c.cbn)}</td></tr>
+    </table></div>
+  </div>
+  <div style="font-size:11px;margin:12px 0;padding:8px 10px;border:1px solid var(--border);border-radius:6px;line-height:1.6">
+    <b>CA balance</b>: ${P(c.caBefore)} → after this slip: <b>${P(c.caAfter)}</b><br>
+    <b>Bond</b> (separate from this pay): saved ${P(c.bondBefore)}${c.bondUse>0?` · used to pay CA ${P(c.bondUse)} (${P(c.used)} saved + ${c.rate}% return)`:''} · <b>to be returned separately: ${P(c.bondReturn)}</b> (incl. ${c.rate}% return)
+  </div>
+  <div style="text-align:right;margin:10px 0"><div style="font-size:11px;color:var(--text2)">Net pay</div><div style="font-size:26px;font-weight:700;color:var(--green)">${P(c.take)}</div></div>
+  <div class="form-group"><label class="form-label">Remarks</label><input type="text" class="form-input" id="th13-remarks" value="${dirEsc(saved.remarks||'')}" placeholder="Optional"></div>
+  <div style="font-size:10px;color:var(--text2);margin-top:8px">Amounts come from the 13th Month tab. To change the CA or Bond deductions, close this slip and edit them there, then open it again.</div>`;
+  if(saved.finalizedAt && th13Sig(c)!==cur.sig) h=`<div style="font-size:11px;padding:6px 8px;margin-bottom:8px;border:1px solid var(--accent);border-radius:6px">⚠ Figures changed since this slip was opened.</div>`+h;
+  document.getElementById('th13-body-x').innerHTML=h;
+  document.getElementById('th13-note').textContent=saved.finalizedAt?('Last finalized: '+new Date(saved.finalizedAt).toLocaleString()+(Math.abs(n(saved.thirteenthMonth)+n(saved.bonus)-c.t13-c.bonus)>0.5||Math.abs(n(saved.ca13)+n(saved.bondToCa)+n(saved.caBonus)-c.c13-c.bondUse-c.cbn)>0.5?' — figures now differ from what was paid; finalize again to correct':'')):'Not yet finalized.';
+}
+function th13Finalize(){
+  if(!tmAccess()||!th13Cur) return;
+  const cur=th13Cur, r=th13Row(cur.bkey); if(!r) return;
+  loadPayrollSlips(); loadLedger();
+  const prior=payrollSlips[cur.key];
+  // Stale-screen guard: another device may have finalized this slip (or the figures may have moved) since this screen was opened
+  if(((prior&&prior.finalizedAt)||'')!==cur.openedAt){ toast('This slip was changed on another device after you opened it — close it, reload the app and open it again','error'); return; }
+  const c=th13Calc(r,cur.key);
+  if(th13Sig(c)!==cur.sig){ toast('The figures changed since you opened this slip — close it and open it again','error'); return; }
+  if(!(c.t13>0||c.bonus>0)){ toast('Nothing to pay on this slip','error'); return; }
+  if(c.c13+c.cbn+c.bondUse>c.caBefore+0.005){ toast('CA deductions are more than the CA balance (₱'+fmt(c.caBefore)+')','error'); return; }
+  if(c.bondUse>c.bondBefore*(1+c.rate/100)+0.005){ toast('CA from Bond is more than the Bond with return','error'); return; }
+  const P=v=>'₱'+fmt(v);
+  if(!confirm('Finalize the 13th Month slip for '+r.name+'?\n\nNet pay '+P(c.take)+'\nCA: '+P(c.caBefore)+' → '+P(c.caAfter)+'\nBond to return separately: '+P(c.bondReturn)+(c.was?'\n\n(The previous finalized slip is reversed first.)':''))) return;
+  const ldg=getLedger(r.name), yr=TM_YEAR;
+  if(prior&&prior.finalizedAt){
+    const rev='13th month '+yr+' re-finalize — reversing previous slip';
+    [['ca13','13th month'],['bondToCa','Bond'],['caBonus','bonus']].forEach(([f,w])=>{
+      if(n(prior[f])>0){ ldg.ca=tmC(ldg.ca+n(prior[f])); addTxn(r.name,'ca','reversal',n(prior[f]),rev+' ('+w+') [13th]'); }
+    });
+    if(n(prior.bondSaved)>0){ ldg.bond=tmC(ldg.bond+n(prior.bondSaved)); addTxn(r.name,'bond','reversal',n(prior.bondSaved),rev+' [13th]'); }
+  }
+  const lbl='13th month '+yr;
+  [['c13','13th month'],['bondUse','Bond'],['cbn','bonus']].forEach(([f,w])=>{
+    if(c[f]>0){ ldg.ca=tmC(ldg.ca-c[f]); addTxn(r.name,'ca','deducted',-c[f],lbl+' — from '+w+' [13th]'); }
+  });
+  if(c.used>0){ ldg.bond=tmC(ldg.bond-c.used); addTxn(r.name,'bond','returned',-c.used,lbl+' — Bond used for CA ₱'+fmt(c.bondUse)+' (incl. '+c.rate+'% return)'); }
+  const s=r.s||findStaffByName(r.name)||{};
+  const fin=new Date().toISOString();
+  payrollSlips[cur.key]={kind:'th13', bkey:cur.bkey, year:yr, name:r.name, staffId:s.staffId||'', position:s.position||'', duty:s.duty||'',
+    thirteenthMonth:c.t13, bonus:c.bonus, ca13:c.c13, bondToCa:c.bondUse, caBonus:c.cbn, bondPct:c.rate, bondSaved:c.used, bondGain:c.gain, bondReturn:c.bondReturn,
+    caBefore:c.caBefore, caAfter:c.caAfter, th13Note:th13Note(r), remarks:((document.getElementById('th13-remarks')||{}).value||'').trim(),
+    payDate:tmPayDate(), finalizedAt:fin, by:currentName||currentRole||'', dev:getDeviceName()};
+  savePayrollSlips(); touchLedger(r.name); saveLedger();
+  cur.openedAt=fin; cur.sig=th13Sig(th13Calc(r,cur.key));
+  toast('13th Month slip finalized and saved ✓','success');
+  th13Render(); renderTh13();
+}
+function th13Print(){
+  const cur=th13Cur; if(!cur) return;
+  const r=th13Row(cur.bkey); if(!r) return;
+  const c=th13Calc(r,cur.key), P=v=>'₱'+fmt(v), s=r.s||findStaffByName(r.name)||{};
+  const rem=((document.getElementById('th13-remarks')||{}).value||'').trim();
+  const tr=(a,b,sub)=>`<tr><td>${a}${sub?`<div style="font-size:9px;color:#5a6175">${sub}</div>`:''}</td><td style="text-align:right">${b}</td></tr>`;
+  const w=window.open('','_blank');
+  w.document.write(`<!DOCTYPE html><html><head><title>13th Month Slip - ${dirEsc(r.name)}</title><style>
+  *{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,Helvetica,sans-serif;color:#1a1e2e;padding:20px;font-size:11px}
+  h2{font-size:15px;margin-bottom:2px}.sub{color:#5a6175;margin-bottom:12px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 20px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid #dde1e9}
+  .lbl{font-size:9px;color:#9099b0;text-transform:uppercase}table{width:100%;border-collapse:collapse;margin-bottom:10px}
+  td{padding:3px 4px;font-size:10px;border-bottom:1px solid #f0f0f0}.two{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
+  .t{font-size:11px;font-weight:700;margin:8px 0 4px}.tot td{font-weight:700;border-top:2px solid #dde1e9}
+  .box{margin:10px 0;padding:6px 8px;border:1px solid #999;font-size:10px;line-height:1.6}.net{text-align:right;margin-top:10px;padding-top:8px;border-top:1px solid #dde1e9}
+  @media print{body{padding:0}}</style></head><body>
+  <h2>EMELCO Logistics Services — 13th Month Pay Slip</h2><div class="sub">${dirEsc(r.name)} · ${TM_YEAR} · Payment date ${dirEsc(tmPayDate())}</div>
+  <div class="grid"><div><div class="lbl">Name</div><b>${dirEsc(r.name)}</b></div><div><div class="lbl">Staff ID</div><b>${dirEsc(s.staffId||'—')}</b></div>
+  <div><div class="lbl">Position</div>${dirEsc(s.position||'')}${s.duty?' · '+dirEsc(s.duty):''}</div><div></div></div>
+  <div class="two"><div><div class="t">Earnings</div><table>${tr('13th Month',P(c.t13),dirEsc(th13Note(r)))}${c.bonus>0?tr('Bonus',P(c.bonus)):''}<tr class="tot"><td>Gross</td><td style="text-align:right">${P(c.t13+c.bonus)}</td></tr></table></div>
+  <div><div class="t">Deductions</div><table>${c.c13>0?tr('CA from 13th Month',P(c.c13)):''}${c.cbn>0?tr('CA from Bonus',P(c.cbn)):''}${c.bondUse>0?tr('CA paid from Bond',P(c.bondUse),'not taken from this pay'):''}<tr class="tot"><td>Total deductions</td><td style="text-align:right">${P(c.c13+c.cbn)}</td></tr></table></div></div>
+  <div class="box"><b>CA balance</b>: ${P(c.caBefore)} → after this slip: <b>${P(c.caAfter)}</b><br><b>Bond</b> (separate from this pay)${c.bondUse>0?' · used to pay CA: '+P(c.bondUse):''} · <b>to be returned separately: ${P(c.bondReturn)}</b></div>
+  ${rem?`<div style="font-size:10px;color:#5a6175">Remarks: ${dirEsc(rem)}</div>`:''}
+  <div class="net"><div style="font-size:10px;color:#5a6175">Net pay</div><div style="font-size:22px;font-weight:700;color:#1a8c52">${P(c.take)}</div></div>
+  <script>window.onload=function(){window.print();}<\/script></body></html>`);
+  w.document.close();
 }
 // Blocks Finalize if the CA / Bond amounts are more than the balances
 function tmSlipOver(d,caRegular,l,prior,priorRegular){
@@ -7463,8 +7615,8 @@ function renderOfficeSlip(){
           <td class="num-cell"><input type="number" class="form-input" id="os-leave" value="${saved.paidLeave||''}" placeholder="0" style="width:100px;text-align:right" oninput="updateOfficeSlipTotals()"></td></tr>
         <tr><td style="padding:3px 0">Bonus</td>
           <td class="num-cell"><input type="number" class="form-input" id="os-bonus" value="${saved.bonus||''}" placeholder="0" style="width:100px;text-align:right" oninput="updateOfficeSlipTotals()"></td></tr>
-        <tr class="tm-fill"><td colspan="2" style="padding:2px 0 6px">${tmAccess()?'<button type="button" class="btn btn-ghost btn-sm" onclick="tmFillSlip(\'os\')">🎁 Fill year-end payout</button>':''}</td></tr>
-        <tr><td style="padding:3px 0">13th Month <span style="color:var(--text2);font-size:10px">(designated run only)</span><div id="os-13note" style="font-size:10px;color:var(--text2)"></div></td>
+        <tr class="tm-fill" style="display:none"><td colspan="2" style="padding:2px 0 6px">${tmAccess()?'<button type="button" class="btn btn-ghost btn-sm" onclick="tmFillSlip(\'os\')">🎁 Fill year-end payout</button>':''}</td></tr>
+        <tr style="display:none"><td style="padding:3px 0">13th Month <span style="color:var(--text2);font-size:10px">(designated run only)</span><div id="os-13note" style="font-size:10px;color:var(--text2)"></div></td>
           <td class="num-cell"><input type="number" class="form-input" id="os-13th" value="${saved.thirteenthMonth||''}" placeholder="0" style="width:100px;text-align:right" oninput="updateOfficeSlipTotals()"></td></tr>
         <tr><td style="padding:3px 0">Other Pay <span style="color:var(--text2);font-size:10px">(needs remark)</span></td>
           <td class="num-cell"><input type="number" class="form-input" id="os-otherpay" value="${saved.otherPay||''}" placeholder="0" style="width:100px;text-align:right" oninput="updateOfficeSlipTotals()"></td></tr>
@@ -7478,11 +7630,11 @@ function renderOfficeSlip(){
         <tr><td style="padding:3px 0">CA Payback
           <div style="font-size:10px;color:var(--text2)">Balance: <strong style="color:var(--red)">₱${fmt(effCA)}</strong> → after: <strong id="os-ca-after" style="color:var(--red)">₱${fmt(effCA)}</strong></div></td>
           <td class="num-cell"><input type="number" class="form-input" id="os-ca" value="${saved.cashAdvance||''}" placeholder="0" style="width:100px;text-align:right" oninput="updateOfficeSlipTotals()"></td></tr>
-        <tr><td style="padding:3px 0">CA from 13th Month <div style="font-size:10px;color:var(--text2)">on top of CA Payback</div></td>
+        <tr style="display:none"><td style="padding:3px 0">CA from 13th Month <div style="font-size:10px;color:var(--text2)">on top of CA Payback</div></td>
           <td class="num-cell"><input type="number" class="form-input" id="os-ca13" value="${saved.ca13||''}" placeholder="0" style="width:100px;text-align:right" oninput="updateOfficeSlipTotals()"></td></tr>
-        <tr><td style="padding:3px 0">CA from Bonus <div style="font-size:10px;color:var(--text2)"></div></td>
+        <tr style="display:none"><td style="padding:3px 0">CA from Bonus <div style="font-size:10px;color:var(--text2)"></div></td>
           <td class="num-cell"><input type="number" class="form-input" id="os-cabonus" value="${saved.caBonus||''}" placeholder="0" style="width:100px;text-align:right" oninput="updateOfficeSlipTotals()"></td></tr>
-        <tr><td style="padding:3px 0">CA paid from Bond <div style="font-size:10px;color:var(--text2)">not taken from this pay <span id="os-bondret" style="display:block;color:var(--green);font-weight:700"></span></div></td>
+        <tr style="display:none"><td style="padding:3px 0">CA paid from Bond <div style="font-size:10px;color:var(--text2)">not taken from this pay <span id="os-bondret" style="display:block;color:var(--green);font-weight:700"></span></div></td>
           <td class="num-cell"><input type="number" class="form-input" id="os-bondca" value="${saved.bondToCa||''}" placeholder="0" style="width:100px;text-align:right" oninput="updateOfficeSlipTotals()"></td></tr>
         <tr><td style="padding:3px 0">SSS</td>
           <td class="num-cell"><input type="number" class="form-input" id="os-sss" value="${saved.sss||''}" placeholder="0" style="width:100px;text-align:right" oninput="updateOfficeSlipTotals()"></td></tr>
@@ -7596,6 +7748,7 @@ function collectOfficeSlipData(){
 function finalizeOfficeSlip(){
   if(!currentOfficeStaffId) return;
   const data=collectOfficeSlipData();
+  if(n(data.thirteenthMonth)>0||n(data.ca13)>0||n(data.bondToCa)>0||n(data.caBonus)>0){ toast('13th month, CA from 13th month and Bond-to-CA are now paid on the separate 13th Month slip (13th Month tab → 🧾 Pay slip)','error'); return; }
   if(data.otherPay>0 && !data.otherPayRemark){ toast('Please add a remark for Other Pay before finalizing','error'); return; }
   if(data.otherDeduction>0 && !data.otherDeductionRemark){ toast('Please add a remark for Other Deduction before finalizing','error'); return; }
   const s=staff.find(x=>x.id===currentOfficeStaffId);
