@@ -1434,7 +1434,7 @@ let currentPage=1;
 const PAGE_SIZE=50;
 
 // ===== APP VERSION =====
-const APP_VERSION = '202612211200'; // Bond return has its own slip, window and date (live CA until finalized); 13th Month slip shows the 13th month only. Previous: 13th Month + Bond printed slips from the saved figures (trips, CA before/after, monthly Bond). Previous: 13th Month slip: 'amount actually paid' + rounding line, and paste-list of what was already paid. Previous: 202612191900 // Separate 13th Month payslip (own slip per person; weekly/office slips no longer carry the year-end payout; stale-screen guard). Previous: 202612191820 // Hotfix: payslips no longer auto-fill the 13th month when opened (Fill button only). Previous: 202612191450 // 13th Month: unfinalized payslip auto-refreshes the Ready snapshot when the figure moved since Apply (was refilling the old amount). Previous: 202612191235 // 13th Month: combined line for people in both the trip-paid and salaried tables (e.g. trips then yard supervisor). Previous: 13th Month: per-person solo adjustment box (blank = default 600). Previous: 13th Month: solo adjustment (default 600 per solo trip, editable) taken off driver pay before ÷ 12; new Solo adj. column. Previous: Solo trip entry: tick on the trip form splits Driver Pay into driver part + helper-work part (Driver Pay stays the total); solo flag + helper-work total on payslips (screen, print, bulk). Previous: 13th Month: now actual trip pay ÷ 12 (fixed-rate kept as grey reference), new Solo trips column. Previous: New Summary: where the money is (paid/waiting/overdue/not billed), real profit after all costs (higher of real vs 25%), what is not included, cut-offs folded by month. Also: Year-rollover safety: dates use Philippine local time (not UTC, which was 8h behind before 8am); a save clash now merges both people's changes instead of losing one. Previous: '202612121340' Year-end settlement: 13th month, Bond (+return %) and bonus against CA; Apply to payslip
+const APP_VERSION = '202612211300'; // New 13th slip format for everyone in Staff (draft until finalized); one combined slip for position changes; CA as of payment date. Previous: Bond return has its own slip, window and date (live CA until finalized); 13th Month slip shows the 13th month only. Previous: 13th Month + Bond printed slips from the saved figures (trips, CA before/after, monthly Bond). Previous: 13th Month slip: 'amount actually paid' + rounding line, and paste-list of what was already paid. Previous: 202612191900 // Separate 13th Month payslip (own slip per person; weekly/office slips no longer carry the year-end payout; stale-screen guard). Previous: 202612191820 // Hotfix: payslips no longer auto-fill the 13th month when opened (Fill button only). Previous: 202612191450 // 13th Month: unfinalized payslip auto-refreshes the Ready snapshot when the figure moved since Apply (was refilling the old amount). Previous: 202612191235 // 13th Month: combined line for people in both the trip-paid and salaried tables (e.g. trips then yard supervisor). Previous: 13th Month: per-person solo adjustment box (blank = default 600). Previous: 13th Month: solo adjustment (default 600 per solo trip, editable) taken off driver pay before ÷ 12; new Solo adj. column. Previous: Solo trip entry: tick on the trip form splits Driver Pay into driver part + helper-work part (Driver Pay stays the total); solo flag + helper-work total on payslips (screen, print, bulk). Previous: 13th Month: now actual trip pay ÷ 12 (fixed-rate kept as grey reference), new Solo trips column. Previous: New Summary: where the money is (paid/waiting/overdue/not billed), real profit after all costs (higher of real vs 25%), what is not included, cut-offs folded by month. Also: Year-rollover safety: dates use Philippine local time (not UTC, which was 8h behind before 8am); a save clash now merges both people's changes instead of losing one. Previous: '202612121340' Year-end settlement: 13th month, Bond (+return %) and bonus against CA; Apply to payslip
 // prev: '202612111930'; Trip form availability: plate/driver/helper lists grouped 🟢 available / 🟠 already on a trip that day / 🔴 under repair, with a warning box (never blocks save). Previous: + version-gate fix (currentName was undefined, so the block screen and green Publish button never appeared). + MR/CV group counters saved in the data file (survive archiving). Year rollover prep: continuous week numbers (2027 Wk1 = week 54, shown as '2027 Wk 1'), Year filter on trips, year-grouped payroll week pickers, 13th Month year selector + year-scoped rates/bonus/paid, per-year payroll history totals; neutral titles.
 // prev: '202611142240'; // 13th Month: Paid column + Paid/Still-to-pay cards + CSV download; new Owner-only CA & Bond report tab with critical flags. Earlier: 13th Month: per-person driver/helper rate overrides (blank = default). Earlier: 13th Month & Bonus Report tab (Owner): trip-rate-based 13th month for drivers/helpers + standard-pay-based for office/admin/tech, per-person discretionary bonus, total cost view, print; Staff tab 13th month column. Previous: Payment status dots (matches billing.html's own period logic), fully-paid periods collapse into a summary row (Collapse/Expand all, chevron toggle), dupe UI simplified (EXACT/SIMILAR now small badges, no banner), per-BU client badge colors
 // prev: '202609172000'; // Added DR # and Trip Ticket as toggleable columns (off by default, on in Billing check/Operations presets); DR # added to search (trip ticket was already searchable)
@@ -6875,7 +6875,9 @@ function tmBuild(){
             bonus:bonusOf(tmYK('trip:'+p.key)), status:p.s?p.s.status:'Not in Staff',
             paid:paidWeekly(p.name,tmYK('trip:'+p.key)).amt, paidDate:paidWeekly(p.name,tmYK('trip:'+p.key)).date};
   }).sort((a,b)=>b.earn-a.earn || a.name.localeCompare(b.name));
-  const salRows=staff.filter(s=>['OFFICE','ADMIN','TECH'].includes(s.position)).map(s=>{
+  // salaried = office / admin / tech, plus anyone with standard pay this year (e.g. moved back to driver)
+  const hadStd=s=>officeSlipsFor(s).some(d=>String(d.periodStart||'').slice(0,4)===TM_YEAR && n(d.standardPay)>0);
+  const salRows=staff.filter(s=>['OFFICE','ADMIN','TECH'].includes(s.position)||hadStd(s)).map(s=>{
     const slips=officeSlipsFor(s).filter(d=>String(d.periodStart||'').slice(0,4)===TM_YEAR);
     const base=slips.reduce((a,d)=>a+n(d.standardPay),0);
     const ps=[...slips.filter(d=>n(d.thirteenthMonth)>0), ...Object.values(payrollSlips).filter(d=>d&&d.kind==='th13'&&d.finalizedAt&&d.bkey===tmYK('sal:'+s.id))];
@@ -6884,8 +6886,14 @@ function tmBuild(){
             paid:ps.reduce((a,d)=>a+n(d.thirteenthMonth)+n(d.bonus),0), paidDate:ps.reduce((a,d)=>String(d.finalizedAt)>a?String(d.finalizedAt):a,'').slice(0,10)};
   }).filter(r=>r.slips>0 || r.status!=='Resigned').sort((a,b)=>a.name.localeCompare(b.name));
   // People who appear in both tables (earned trip pay AND are on salaried pay, e.g. moved to yard supervisor): link the two rows
+  // Changed position (trip pay + standard pay in the same year): ONE combined row and ONE slip
   const salById={}; salRows.forEach(r=>{ if(r.s) salById[r.s.id]=r; });
-  tripRows.forEach(r=>{ const o=r.s?salById[r.s.id]:null; if(o){ r.alsoSal=o.th; o.alsoTrip=r.th; } });
+  for(let i=tripRows.length-1;i>=0;i--){
+    const r=tripRows[i], o=r.s?salById[r.s.id]:null; if(!o) continue;
+    const own=payrollSlips['th13__'+r.bkey]; if(own&&own.finalizedAt) continue;   // already paid on its own trip slip
+    o.trip=r; o.th+=r.th; o.bonus+=r.bonus; o.paid+=r.paid; if(r.paidDate>o.paidDate) o.paidDate=r.paidDate;
+    tripRows.splice(i,1);
+  }
   const sum=(a,f)=>a.reduce((x,r)=>x+f(r),0);
   const T={drv13:sum(tripRows,r=>r.drv13), hlp13:sum(tripRows,r=>r.hlp13), sal13:sum(salRows,r=>r.th),
            bonus:sum(tripRows,r=>r.bonus)+sum(salRows,r=>r.bonus)};
@@ -6967,7 +6975,7 @@ function tmReportHTML(m,print){
   <div style="overflow-x:auto"><table class="data-table" style="width:100%"><thead><tr>
     <th>Name</th><th>Status</th><th>Duty</th><th style="${R}">Slips</th><th style="${R}">Standard pay YTD</th><th style="${R}">13th month (÷ 12)</th><th style="${R}">Bonus</th><th style="${R}">Total</th><th style="${R}">Paid</th></tr></thead><tbody>`;
   m.salRows.forEach((r,i)=>{
-    h+=`<tr><td style="font-weight:600">${dirEsc(r.name)}${r.alsoTrip!=null?`<div style="font-size:10px;font-weight:400;color:var(--accent,#d68910)">+ trip 13th ${P(r.alsoTrip)} · combined ${P(r.th+r.alsoTrip)}</div>`:''}</td><td>${tmBadge(r.status)}</td><td>${dirEsc(r.duty)}</td>
+    h+=`<tr><td style="font-weight:600">${dirEsc(r.name)}${r.trip?`<div style="font-size:10px;font-weight:400;color:var(--accent,#d68910)">combined: incl. ${r.trip.drv+r.trip.hlp} trips, 13th ${P(r.trip.th)}</div>`:''}</td><td>${tmBadge(r.status)}</td><td>${dirEsc(r.duty)}</td>
       <td style="${R}">${r.slips}</td><td style="${R}">${P(r.base)}</td><td style="${R};font-weight:600">${P(r.th)}</td>
       <td style="${R}">${inp('tm-bs-'+i,'data-k="'+dirEsc(r.bkey)+'"',(st.bonus[r.bkey]||{}).amt)}</td><td style="${R};font-weight:700">${P(r.th+r.bonus)}</td><td style="${R}">${payCell(r)}</td></tr>`;
   });
@@ -7214,13 +7222,44 @@ function tmFillSlip(kind,auto){
 // finalizing again first reverses the previous one. Amounts come live from the 13th Month tab (no "Apply" step).
 function th13Key(bkey){ return 'th13__'+bkey; }
 let th13Cur=null;
-function th13Row(bkey){ const m=tmBuild(); return m.tripRows.find(x=>x.bkey===bkey)||m.salRows.find(x=>x.bkey===bkey)||null; }
+function th13Row(bkey){
+  const m=tmBuild(), hit=m.tripRows.find(x=>x.bkey===bkey)||m.salRows.find(x=>x.bkey===bkey);
+  if(hit) return hit;
+  const s=staff.find(x=>tmYK('trip:'+x.id)===bkey||tmYK('sal:'+x.id)===bkey); if(!s) return null;
+  return {name:s.name, s, bkey, th:0, bonus:0, drv:0, hlp:0, earn:0, soloDed:0, base:bkey===tmYK('sal:'+s.id)?0:undefined};   // nothing earned yet
+}
+function tmKeyForStaff(s){
+  const m=tmBuild(), hit=m.salRows.find(x=>x.s&&x.s.id===s.id)||m.tripRows.find(x=>x.s&&x.s.id===s.id);
+  if(hit) return hit.bkey;
+  return tmYK((['DRIVER','HELPER'].includes(s.position)?'trip:':'sal:')+s.id);
+}
+function tmPickOpen(which){
+  if(!tmAccess()) return;
+  const el=document.getElementById('tm-pick'), s=el&&staff.find(x=>String(x.id)===el.value);
+  if(!s){ toast('Choose a name first','error'); return; }
+  const k=tmKeyForStaff(s); if(which==='bond') ybOpen(k); else th13Open(k);
+}
+function tmPickerHTML(){
+  const list=staff.filter(s=>s.name).slice().sort((a,b)=>a.name.localeCompare(b.name));
+  return `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 4px;font-size:12px"><strong>Slip for anyone in Staff</strong>
+    <select class="filter-select" id="tm-pick" onchange="tmPicked=this.value"><option value="">— choose a name —</option>${list.map(s=>`<option value="${dirEsc(s.id)}" ${tmPicked===String(s.id)?'selected':''}>${dirEsc(s.name)} (${dirEsc(s.position||'')}${s.status&&s.status!=='Active'?', '+dirEsc(s.status):''})</option>`).join('')}</select>
+    <button type="button" class="btn btn-ghost btn-sm" onclick="tmPickOpen('th13')">🧾 13th slip</button>
+    <button type="button" class="btn btn-ghost btn-sm" onclick="tmPickOpen('bond')">💰 Bond slip</button></div>`;
+}
+let tmPicked='';
+// CA balance as it stood on a date: today's balance without what was given / repaid after it (year-end entries stay in)
+function tmCaAsOf(name,date){
+  let later=0;
+  (((ledgerTxn[name]||{}).ca)||[]).forEach(x=>{ if(String(x.date||'').slice(0,10)>date && !/13th/i.test(String(x.remark||''))) later+=n(x.amount); });
+  return tmC(Math.max(0,n((ledgerData[name]||{}).ca)-later));
+}
 function th13Calc(r,key){
   loadLedger(); loadPayrollSlips();
   const prior=payrollSlips[key], was=!!(prior&&prior.finalizedAt);
   const l=getLedger(r.name);
   // balances as they were BEFORE this slip (adds back what a previous finalize of the same slip took)
-  const caBefore=tmC(Math.max(0,n(l.ca))+(was?n(prior.ca13)+n(prior.bondToCa)+n(prior.caBonus):0));
+  const own=tmStore().ded[r.bkey]||{}, pdate=own.pdate||(was&&prior.payDate)||tmPayDate();
+  const caBefore=tmC(tmCaAsOf(r.name,pdate)+(was?n(prior.ca13)+n(prior.bondToCa)+n(prior.caBonus):0));
   const bondBefore=tmC(Math.max(0,n(l.bond))+(was?n(prior.bondSaved):0));
   const rec=tmStore().ded[r.bkey]||{};
   const c=tmPlanCalc(r.th, r.bonus, caBefore, bondBefore, rec);
@@ -7230,20 +7269,34 @@ function th13Calc(r,key){
   const pd=(rec.pd==null||String(rec.pd).trim()==='')?null:tmC(n(rec.pd));
   const rd=pd==null?0:tmC(take-pd);
   return {...c, was, caBefore, bondBefore, used, gain:tmC(c.bondUse-used), bondReturn:tmC((bondBefore-used)*(1+c.rate/100)),
-          caAfter:tmC(caBefore-c.c13-c.bondUse-c.cbn), take, pd, rd, net:pd==null?take:pd};
+          caAfter:tmC(caBefore-c.c13-c.bondUse-c.cbn), take, pd, rd, net:pd==null?take:pd, pdate};
 }
-function th13Sig(c){ return [c.t13,c.bonus,c.c13,c.bondUse,c.cbn,c.caBefore,c.bondBefore,c.rate,c.pd].join('|'); }
-function th13SetPd(el){
+function th13Sig(c){ return [c.t13,c.bonus,c.c13,c.bondUse,c.cbn,c.caBefore,c.bondBefore,c.rate,c.pd,c.pdate].join('|'); }
+// Boxes on the draft slip: payment date, CA deduction, amount actually paid
+function th13Set(f,v){
   if(!tmAccess()||!th13Cur) return;
-  const rem=(document.getElementById('th13-remarks')||{}).value||'';
+  th13Cur.remarks=(document.getElementById('th13-remarks')||{}).value||th13Cur.remarks||'';
   const st=tmStore(), k=th13Cur.bkey, cur={...(st.ded[k]||{})};
-  cur.pd=String(el.value).replace(/[₱,\s]/g,''); cur._u=new Date().toISOString(); st.ded[k]=cur; tmWrite(st);
+  const num=String(v).replace(/[₱,\s]/g,'');
+  if(f==='pd') cur.pd=num; else if(f==='v13'){ cur.m13='a'; cur.v13=num; } else cur.pdate=v;
+  cur._u=new Date().toISOString(); st.ded[k]=cur; tmWrite(st);
   const r=th13Row(k); if(r) th13Cur.sig=th13Sig(th13Calc(r,th13Cur.key));
   th13Render();
-  const rm=document.getElementById('th13-remarks'); if(rm) rm.value=rem;
+}
+// Trips / trip pay / standard pay behind a 13th month figure
+function th13PayInfo(r){
+  const t=r.trip||(r.base==null?r:null);
+  return {tripCount:t?t.drv+t.hlp:0, tripTotal:t?tmC(t.earn-(t.soloDed||0)):0, stdPay:r.base!=null?tmC(r.base):0};
+}
+function th13Draft(r,c){
+  const s=r.s||findStaffByName(r.name)||{};
+  return {...th13PayInfo(r), draft:true, bkey:r.bkey, name:r.name, staffId:s.staffId||'', position:s.position||'', year:TM_YEAR, payDate:c.pdate,
+    thirteenthMonth:c.t13, bonus:c.bonus, ca13:c.c13, caBonus:c.cbn, netPaid:c.net, caBefore:c.caBefore,
+    remarks:(th13Cur&&th13Cur.remarks)||((payrollSlips[th13Key(r.bkey)]||{}).remarks)||''};
 }
 function th13Note(r){
   const P=v=>'₱'+fmt(v), y=TM_YEAR;
+  if(r.trip) return '(Trip pay '+P(tmC(r.trip.earn-r.trip.soloDed))+' + standard pay '+P(r.base)+') ÷ 12 = '+P(r.th);
   if(r.base!=null) return 'Standard pay '+y+' '+P(r.base)+' ÷ 12 = '+P(r.th);
   return r.soloDed>0 ? '(Trip pay '+y+' '+P(r.earn)+' − solo adj. '+P(r.soloDed)+') ÷ 12 = '+P(r.th) : 'Trip pay '+y+' '+P(r.earn)+' ÷ 12 = '+P(r.th);
 }
@@ -7269,37 +7322,22 @@ function th13Render(){
     return;
   }
   const c=th13Calc(r,cur.key), P=v=>'₱'+fmt(v);
-  const s=r.s||findStaffByName(r.name)||{};
   loadPayrollSlips(); const saved=payrollSlips[cur.key]||{};
-  document.getElementById('th13-sub').textContent=r.name+(s.staffId?' · '+s.staffId:'')+' · '+TM_YEAR;
-  const row=(a,b,sub,col)=>`<tr><td style="padding:4px 0">${a}${sub?`<div style="font-size:10px;color:var(--text2)">${sub}</div>`:''}</td><td class="num-cell" style="text-align:right${col?';color:'+col:''}">${b}</td></tr>`;
-  let h=`<div style="font-size:11px;color:var(--text2);margin-bottom:10px">${dirEsc(s.position||'')}${s.duty?' · '+dirEsc(s.duty):''} · Payment date ${dirEsc(tmPayDate())}</div>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
-    <div><div style="font-size:12px;font-weight:700;margin-bottom:6px">Earnings</div><table style="width:100%;font-size:12px">
-      ${row('13th Month',P(c.t13),dirEsc(th13Note(r)))}
-      ${c.bonus>0?row('Bonus',P(c.bonus)):''}
-      ${c.rd<0?row('Rounding (paid extra)',P(-c.rd)):''}
-      <tr style="font-weight:700;border-top:1px solid var(--border)"><td style="padding:6px 0">Gross</td><td class="num-cell" style="text-align:right">${P(c.t13+c.bonus+Math.max(0,-c.rd))}</td></tr>
-    </table></div>
-    <div><div style="font-size:12px;font-weight:700;margin-bottom:6px">Deductions</div><table style="width:100%;font-size:12px">
-      ${c.c13>0?row('CA from 13th Month',P(c.c13),'','var(--red)'):''}
-      ${c.cbn>0?row('CA from Bonus',P(c.cbn),'','var(--red)'):''}
-      ${c.bondUse>0?row('CA paid from Bond',P(c.bondUse),'not taken from this pay'):''}
-      ${c.rd>0?row('Rounding adjustment',P(c.rd),'not CA'):''}
-      <tr style="font-weight:700;border-top:1px solid var(--border)"><td style="padding:6px 0">Total deductions</td><td class="num-cell" style="text-align:right;color:var(--red)">${P(c.c13+c.cbn+Math.max(0,c.rd))}</td></tr>
-    </table></div>
-  </div>
-  <div style="font-size:11px;margin:12px 0;padding:8px 10px;border:1px solid var(--border);border-radius:6px;line-height:1.6">
-    <b>CA balance</b>: ${P(c.caBefore)} → after this slip: <b>${P(c.caAfter)}</b><br>
-    <b>Bond</b> (separate from this pay): saved ${P(c.bondBefore)}${c.bondUse>0?` · used to pay CA ${P(c.bondUse)} (${P(c.used)} saved + ${c.rate}% return)`:''} · <b>to be returned separately: ${P(c.bondReturn)}</b> (incl. ${c.rate}% return)
-  </div>
-  <div style="text-align:right;margin:10px 0"><div style="font-size:11px;color:var(--text2)">Net pay</div><div style="font-size:26px;font-weight:700;color:var(--green)">${P(c.net)}</div></div>
-  <div class="form-group"><label class="form-label">Amount actually paid (optional — only if cash was already given)${c.pd!=null&&Math.abs(c.rd)>0.004?` · calculated ${P(c.take)}, difference ${P(c.rd)} shown as rounding`:''}</label><input type="text" inputmode="decimal" class="form-input" id="th13-pd" value="${c.pd==null?'':dirEsc(String(c.pd))}" placeholder="${dirEsc(String(c.take))}" onchange="th13SetPd(this)"></div>
-  <div class="form-group"><label class="form-label">Remarks</label><input type="text" class="form-input" id="th13-remarks" value="${dirEsc(saved.remarks||'')}" placeholder="Optional"></div>
-  <div style="font-size:10px;color:var(--text2);margin-top:8px">Amounts come from the 13th Month tab. To change the CA or Bond deductions, close this slip and edit them there, then open it again.</div>`;
+  const d=th13Draft(r,c);
+  document.getElementById('th13-sub').textContent=r.name+' · '+TM_YEAR;
+  const box=(label,field,val,ph,type)=>`<div class="form-group"><label class="form-label">${label}</label><input type="${type||'text'}" ${type?'':'inputmode="decimal"'} class="form-input" value="${dirEsc(val)}" placeholder="${dirEsc(ph||'')}" onchange="th13Set('${field}',this.value)"></div>`;
+  let h=`<div style="display:flex;gap:10px;flex-wrap:wrap">
+      ${box('Payment date','pdate',c.pdate,'','date')}
+      ${box('CA deduction from 13th','v13',String(c.c13||''),'0')}
+      ${box('Amount actually paid (optional)','pd',c.pd==null?'':String(c.pd),String(c.take))}
+      <div class="form-group" style="flex:1"><label class="form-label">Remarks</label><input type="text" class="form-input" id="th13-remarks" value="${dirEsc(d.remarks)}" placeholder="Optional" onchange="th13Cur.remarks=this.value"></div>
+    </div>
+    ${c.bondUse>0?`<div style="font-size:11px;margin-bottom:8px">Finalizing also takes ${P(c.bondUse)} from Bond to pay CA (set on the 13th Month tab).</div>`:''}
+    ${th13SlipHTML(d)}
+    <div style="font-size:10px;color:var(--text2)">Bonus is typed on the 13th Month tab. Nothing is recorded until you press Finalize.</div>`;
   if(saved.finalizedAt && th13Sig(c)!==cur.sig) h=`<div style="font-size:11px;padding:6px 8px;margin-bottom:8px;border:1px solid var(--accent);border-radius:6px">⚠ Figures changed since this slip was opened.</div>`+h;
   document.getElementById('th13-body-x').innerHTML=h;
-  document.getElementById('th13-note').textContent=saved.finalizedAt?('Last finalized: '+new Date(saved.finalizedAt).toLocaleString()+(Math.abs(n(saved.thirteenthMonth)+n(saved.bonus)-c.t13-c.bonus)>0.5||Math.abs(n(saved.ca13)+n(saved.bondToCa)+n(saved.caBonus)-c.c13-c.bondUse-c.cbn)>0.5?' — figures now differ from what was paid; finalize again to correct':'')):'Not yet finalized.';
+  document.getElementById('th13-note').textContent=saved.finalizedAt?('Correcting — last finalized: '+new Date(saved.finalizedAt).toLocaleString()):'DRAFT — not yet finalized.';
 }
 function th13Finalize(){
   if(!tmAccess()||!th13Cur) return;
@@ -7333,8 +7371,8 @@ function th13Finalize(){
   const fin=new Date().toISOString();
   payrollSlips[cur.key]={kind:'th13', bkey:cur.bkey, year:yr, name:r.name, staffId:s.staffId||'', position:s.position||'', duty:s.duty||'',
     thirteenthMonth:c.t13, bonus:c.bonus, netPaid:c.net, rounding:c.rd, ca13:c.c13, bondToCa:c.bondUse, caBonus:c.cbn, bondPct:c.rate, bondSaved:c.used, bondGain:c.gain, bondReturn:c.bondReturn,
-    caBefore:c.caBefore, caAfter:c.caAfter, th13Note:th13Note(r), remarks:((document.getElementById('th13-remarks')||{}).value||'').trim(),
-    payDate:tmPayDate(), finalizedAt:fin, by:currentName||currentRole||'', dev:getDeviceName()};
+    caBefore:c.caBefore, caAfter:c.caAfter, th13Note:th13Note(r), ...th13PayInfo(r), remarks:((document.getElementById('th13-remarks')||{}).value||'').trim(),
+    payDate:c.pdate, finalizedAt:fin, by:currentName||currentRole||'', dev:getDeviceName()};
   savePayrollSlips(); touchLedger(r.name); saveLedger();
   cur.openedAt=fin; cur.sig=th13Sig(th13Calc(r,cur.key)); cur.edit=false;
   toast('13th Month slip finalized and saved ✓','success');
@@ -7365,12 +7403,15 @@ function th13SavedPay(d){
   return {gross:null, net:tmC(n(d.thirteenthMonth)*12)};
 }
 function th13SlipData(d){
-  const sal=String(d.bkey||'').includes('sal:');
-  const t=sal?null:th13Trips(d), p=th13SavedPay(d);
+  const has=d.tripCount!==undefined;   // slips finalized before 21 Dec do not carry the details
+  const sal=has?!(d.tripCount>0):String(d.bkey||'').includes('sal:');
+  const t=has?{count:d.tripCount,pay:d.tripTotal}:(sal?null:th13Trips(d));
+  const p=has?{gross:null,net:d.tripTotal}:th13SavedPay(d);
+  const std=has?n(d.stdPay):(sal?p.net:0);
   const calc=tmC(n(d.thirteenthMonth)+n(d.bonus)-n(d.ca13)-n(d.caBonus));
   const net=d.netPaid!=null?n(d.netPaid):calc;
   const ded=tmC(n(d.ca13)+n(d.caBonus));
-  return {sal,t,p,net,ded,round:tmC(net-calc),caBefore:n(d.caBefore),caAfter:tmC(n(d.caBefore)-ded)};
+  return {has,std,sal,t,p,net,ded,round:tmC(net-calc),caBefore:n(d.caBefore),caAfter:tmC(n(d.caBefore)-ded)};
 }
 const slipP=v=>(v<0?'−':'')+'₱'+fmt(Math.abs(v));
 const slipTr=(a,b,bold)=>`<tr style="${bold?'font-weight:700;':''}border-bottom:1px solid #ddd"><td style="padding:3px 4px">${a}</td><td style="padding:3px 4px;text-align:right;white-space:nowrap">${b}</td></tr>`;
@@ -7392,19 +7433,20 @@ function slipPrintWindow(title,body){
 function th13SlipHTML(d){
   const P=slipP, x=th13SlipData(d);
   let rows='';
-  if(x.sal) rows+=slipTr('Standard pay '+d.year,P(x.p.net));
-  else rows+=slipTr('Number of trips',x.t.count)+slipTr('Total trip pay',P(x.p.net));
+  if(!x.sal) rows+=slipTr('Number of trips',x.t.count)+slipTr('Total trip pay',P(x.p.net));
+  if(x.std>0||x.sal) rows+=slipTr('Standard pay '+d.year,P(x.std));
+  if(!x.sal&&x.std>0) rows+=slipTr('Total earnings',P(tmC(x.p.net+x.std)));
   rows+=slipTr('13th Month (÷ 12)',P(n(d.thirteenthMonth)),true);
   if(n(d.bonus)>0) rows+=slipTr('Bonus',P(n(d.bonus)));
   rows+=slipGap+slipTr('CA balance before',P(x.caBefore))+slipTr('Less CA deduction',P(x.ded))+slipTr('CA balance after',P(x.caAfter),true)+slipGap;
   if(Math.abs(x.round)>0.004) rows+=slipTr('Rounding',P(x.round));
   rows+=slipTr('NET PAID',P(x.net),true);
-  return slipBox('13th Month Pay Slip', `${dirEsc(d.name)}${d.staffId?' · '+dirEsc(d.staffId):''}${d.position?' · '+dirEsc(d.position):''} · ${dirEsc(d.year)} · Payment date ${dirEsc(d.payDate||'')}`, rows, d.remarks);
+  return slipBox('13th Month Pay Slip'+(d.draft?' — DRAFT':''), `${dirEsc(d.name)}${d.staffId?' · '+dirEsc(d.staffId):''}${d.position?' · '+dirEsc(d.position):''} · ${dirEsc(d.year)} · Payment date ${dirEsc(d.payDate||'')}`, rows, d.remarks);
 }
 // Screen-only check before printing
 function th13Checks(d){
   const out=[], x=th13SlipData(d);
-  if(!x.sal && x.p.gross!=null && Math.abs(x.t.pay-x.p.gross)>0.5) out.push('Trips up to '+d.payDate+' now add up to ₱'+fmt(x.t.pay)+', but the slip was finalized on ₱'+fmt(x.p.gross)+' — a trip was added or changed. Check the number of trips.');
+  if(!x.has && !x.sal && x.p.gross!=null && Math.abs(x.t.pay-x.p.gross)>0.5) out.push('Trips up to '+d.payDate+' now add up to ₱'+fmt(x.t.pay)+', but the slip was finalized on ₱'+fmt(x.p.gross)+' — a trip was added or changed. Check the number of trips.');
   return out;
 }
 function th13FrozenView(d){
@@ -7414,7 +7456,7 @@ function th13FrozenView(d){
 }
 function th13Edit(){
   if(!tmAccess()||!th13Cur) return;
-  if(!confirm('Correct a finalized slip?\n\nThe correction screen uses TODAY\'s CA balance, so CA given after the payment would show in "CA before". Only continue to fix a wrong figure.')) return;
+  if(!confirm('Correct a finalized slip?\n\nFinalizing again reverses the earlier one and saves new figures. Only continue to fix a wrong figure.')) return;
   th13Cur.edit=true; th13Render();
 }
 // Finalized: saved figures only. Not finalized / correcting: the working screen.
@@ -7423,8 +7465,8 @@ function th13Buttons(frozen){
 }
 function th13Print(){
   if(!th13Cur) return;
-  const d=th13Saved();
-  if(!d){ toast('Finalize the slip first, then print','error'); return; }
+  let d=th13Saved();
+  if(!d||th13Cur.edit){ const r=th13Row(th13Cur.bkey); if(!r) return; d=th13Draft(r,th13Calc(r,th13Cur.key)); }
   slipPrintWindow('13th Month Slip - '+d.name, th13SlipHTML(d));
 }
 // ===== BOND RETURN SLIP — separate from the 13th month, with its own date — added 2026-12-21 =====
@@ -7618,7 +7660,7 @@ function renderTh13(){
   const box=document.getElementById('th13-body'); if(!box) return;
   const ae=document.activeElement, id=ae&&ae.id&&box.contains(ae)?ae.id:null;
   const pos=id&&typeof ae.selectionStart==='number'?ae.selectionStart:null;
-  box.innerHTML=tmReportHTML(tmBuild(),false);
+  box.innerHTML=(tmAccess()?tmPickerHTML():'')+tmReportHTML(tmBuild(),false);
   if(id){ const el=document.getElementById(id); if(el){ el.focus(); try{ if(pos!=null) el.setSelectionRange(pos,pos); }catch(e){} } }
 }
 function tmSetRate(el){
@@ -7765,7 +7807,7 @@ function tmCSV(){
   const plan={}; tmPlanRows(m).forEach(x=>plan[x.bkey]=x);
   const pc=r=>{ const x=plan[r.bkey]; return x?[x.ca,x.c13,x.bond,x.rate,x.bondTotal,x.bondUse,x.cbn,x.caLeft,x.take,x.giveBond]:[]; };
   m.tripRows.forEach(r=>rows.push(['Drivers & Helpers',r.name,r.status,'',r.drv,r.erd,r.hlp,r.erh,r2(r.earn),r2(r.soloDed||0),'',r2(r.th),r2(r.bonus),r2(r.th+r.bonus),r2(r.paid),r.paidDate,r2(Math.max(0,r.th+r.bonus-r.paid)),...pc(r)]));
-  m.salRows.forEach(r=>rows.push(['Office / Admin / Mechanic',r.name,r.status,r.duty,'','','','','','',r2(r.base),r2(r.th),r2(r.bonus),r2(r.th+r.bonus),r2(r.paid),r.paidDate,r2(Math.max(0,r.th+r.bonus-r.paid)),...pc(r)]));
+  m.salRows.forEach(r=>rows.push(['Office / Admin / Mechanic',r.name,r.status,r.duty,r.trip?r.trip.drv:'','',r.trip?r.trip.hlp:'','',r.trip?r2(r.trip.earn):'',r.trip?r2(r.trip.soloDed):'',r2(r.base),r2(r.th),r2(r.bonus),r2(r.th+r.bonus),r2(r.paid),r.paidDate,r2(Math.max(0,r.th+r.bonus-r.paid)),...pc(r)]));
   rows.push(['TOTAL','','','','','','','','','','',r2(m.T.th),r2(m.T.bonus),r2(m.T.grand),r2(m.T.paid),'',r2(m.T.remaining)]);
   tmDownloadCSV('EMELCO_13th_Month_'+TM_YEAR+'_'+localISO(new Date())+'.csv',rows);
 }
