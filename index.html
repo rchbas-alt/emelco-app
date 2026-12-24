@@ -1434,7 +1434,7 @@ let currentPage=1;
 const PAGE_SIZE=50;
 
 // ===== APP VERSION =====
-const APP_VERSION = '202612211330'; // A person with two Staff records is counted once (CA & Bond report, slip list). Previous: New 13th slip format for everyone in Staff (draft until finalized); one combined slip for position changes; CA as of payment date. Previous: Bond return has its own slip, window and date (live CA until finalized); 13th Month slip shows the 13th month only. Previous: 13th Month + Bond printed slips from the saved figures (trips, CA before/after, monthly Bond). Previous: 13th Month slip: 'amount actually paid' + rounding line, and paste-list of what was already paid. Previous: 202612191900 // Separate 13th Month payslip (own slip per person; weekly/office slips no longer carry the year-end payout; stale-screen guard). Previous: 202612191820 // Hotfix: payslips no longer auto-fill the 13th month when opened (Fill button only). Previous: 202612191450 // 13th Month: unfinalized payslip auto-refreshes the Ready snapshot when the figure moved since Apply (was refilling the old amount). Previous: 202612191235 // 13th Month: combined line for people in both the trip-paid and salaried tables (e.g. trips then yard supervisor). Previous: 13th Month: per-person solo adjustment box (blank = default 600). Previous: 13th Month: solo adjustment (default 600 per solo trip, editable) taken off driver pay before ÷ 12; new Solo adj. column. Previous: Solo trip entry: tick on the trip form splits Driver Pay into driver part + helper-work part (Driver Pay stays the total); solo flag + helper-work total on payslips (screen, print, bulk). Previous: 13th Month: now actual trip pay ÷ 12 (fixed-rate kept as grey reference), new Solo trips column. Previous: New Summary: where the money is (paid/waiting/overdue/not billed), real profit after all costs (higher of real vs 25%), what is not included, cut-offs folded by month. Also: Year-rollover safety: dates use Philippine local time (not UTC, which was 8h behind before 8am); a save clash now merges both people's changes instead of losing one. Previous: '202612121340' Year-end settlement: 13th month, Bond (+return %) and bonus against CA; Apply to payslip
+const APP_VERSION = '202612221400'; // Salaried 13th month: paid leave counts, per-person basis (From slips ÷ 12 / Full month / Typed amount). Previous: 202612211330 // // A person with two Staff records is counted once (CA & Bond report, slip list). Previous: New 13th slip format for everyone in Staff (draft until finalized); one combined slip for position changes; CA as of payment date. Previous: Bond return has its own slip, window and date (live CA until finalized); 13th Month slip shows the 13th month only. Previous: 13th Month + Bond printed slips from the saved figures (trips, CA before/after, monthly Bond). Previous: 13th Month slip: 'amount actually paid' + rounding line, and paste-list of what was already paid. Previous: 202612191900 // Separate 13th Month payslip (own slip per person; weekly/office slips no longer carry the year-end payout; stale-screen guard). Previous: 202612191820 // Hotfix: payslips no longer auto-fill the 13th month when opened (Fill button only). Previous: 202612191450 // 13th Month: unfinalized payslip auto-refreshes the Ready snapshot when the figure moved since Apply (was refilling the old amount). Previous: 202612191235 // 13th Month: combined line for people in both the trip-paid and salaried tables (e.g. trips then yard supervisor). Previous: 13th Month: per-person solo adjustment box (blank = default 600). Previous: 13th Month: solo adjustment (default 600 per solo trip, editable) taken off driver pay before ÷ 12; new Solo adj. column. Previous: Solo trip entry: tick on the trip form splits Driver Pay into driver part + helper-work part (Driver Pay stays the total); solo flag + helper-work total on payslips (screen, print, bulk). Previous: 13th Month: now actual trip pay ÷ 12 (fixed-rate kept as grey reference), new Solo trips column. Previous: New Summary: where the money is (paid/waiting/overdue/not billed), real profit after all costs (higher of real vs 25%), what is not included, cut-offs folded by month. Also: Year-rollover safety: dates use Philippine local time (not UTC, which was 8h behind before 8am); a save clash now merges both people's changes instead of losing one. Previous: '202612121340' Year-end settlement: 13th month, Bond (+return %) and bonus against CA; Apply to payslip
 // prev: '202612111930'; Trip form availability: plate/driver/helper lists grouped 🟢 available / 🟠 already on a trip that day / 🔴 under repair, with a warning box (never blocks save). Previous: + version-gate fix (currentName was undefined, so the block screen and green Publish button never appeared). + MR/CV group counters saved in the data file (survive archiving). Year rollover prep: continuous week numbers (2027 Wk1 = week 54, shown as '2027 Wk 1'), Year filter on trips, year-grouped payroll week pickers, 13th Month year selector + year-scoped rates/bonus/paid, per-year payroll history totals; neutral titles.
 // prev: '202611142240'; // 13th Month: Paid column + Paid/Still-to-pay cards + CSV download; new Owner-only CA & Bond report tab with critical flags. Earlier: 13th Month: per-person driver/helper rate overrides (blank = default). Earlier: 13th Month & Bonus Report tab (Owner): trip-rate-based 13th month for drivers/helpers + standard-pay-based for office/admin/tech, per-person discretionary bonus, total cost view, print; Staff tab 13th month column. Previous: Payment status dots (matches billing.html's own period logic), fully-paid periods collapse into a summary row (Collapse/Expand all, chevron toggle), dupe UI simplified (EXACT/SIMILAR now small badges, no banner), per-BU client badge colors
 // prev: '202609172000'; // Added DR # and Trip Ticket as toggleable columns (off by default, on in Billing check/Operations presets); DR # added to search (trip ticket was already searchable)
@@ -6804,11 +6804,11 @@ function tmYears(){
   return [...ys].sort().reverse();
 }
 function tmSetYear(y){ TM_YEAR=String(y); renderTh13(); }
-function tmStore(){ const s=prGet(PR_KEYS.th13); return {rates:s.rates||{}, bonus:s.bonus||{}, prate:s.prate||{}, ded:s.ded||{}}; }
+function tmStore(){ const s=prGet(PR_KEYS.th13); return {rates:s.rates||{}, bonus:s.bonus||{}, prate:s.prate||{}, ded:s.ded||{}, sb:s.sb||{}}; }
 function tmWrite(s){ localStorage.setItem(PR_KEYS.th13, JSON.stringify(s)); scheduleCloudPush(); }
 function mergeThirteenth(cloud){
   const L=tmStore(), C=cloud||{};
-  const out={rates:{...L.rates}, bonus:{...L.bonus}, prate:{...L.prate}, ded:{...L.ded}};
+  const out={rates:{...L.rates}, bonus:{...L.bonus}, prate:{...L.prate}, ded:{...L.ded}, sb:{...L.sb}};
   const cr=C.rates||{};
   if(cr._u && String(cr._u)>String(out.rates._u||'')) out.rates=cr;
   Object.entries(C.bonus||{}).forEach(([k,v])=>{
@@ -6816,6 +6816,9 @@ function mergeThirteenth(cloud){
   });
   Object.entries(C.prate||{}).forEach(([k,v])=>{
     if(!out.prate[k] || String((v||{})._u||'')>String(out.prate[k]._u||'')) out.prate[k]=v;
+  });
+  Object.entries(C.sb||{}).forEach(([k,v])=>{
+    if(!out.sb[k] || String((v||{})._u||'')>String(out.sb[k]._u||'')) out.sb[k]=v;
   });
   Object.entries(C.ded||{}).forEach(([k,v])=>{
     if(!out.ded[k] || String((v||{})._u||'')>String(out.ded[k]._u||'')) out.ded[k]=v;
@@ -6879,10 +6882,19 @@ function tmBuild(){
   const hadStd=s=>officeSlipsFor(s).some(d=>String(d.periodStart||'').slice(0,4)===TM_YEAR && n(d.standardPay)>0);
   const salRows=staff.filter(s=>['OFFICE','ADMIN','TECH'].includes(s.position)||hadStd(s)).map(s=>{
     const slips=officeSlipsFor(s).filter(d=>String(d.periodStart||'').slice(0,4)===TM_YEAR);
-    const base=slips.reduce((a,d)=>a+n(d.standardPay),0);
+    const payOf=d=>n(d.standardPay)+n(d.paidLeave);   // paid leave counts like worked days
+    const base=slips.reduce((a,d)=>a+payOf(d),0);
+    const bk=tmYK('sal:'+s.id), sbv=st.sb[bk]||{}, mode=['full','typed'].includes(sbv.mode)?sbv.mode:'slips';
+    const last=slips.filter(d=>payOf(d)>0).sort((a,b)=>String(b.periodStart).localeCompare(String(a.periodStart)))[0];
+    let perMonth=0;
+    if(last){ const days=(new Date(last.periodEnd)-new Date(last.periodStart))/86400000+1; perMonth=payOf(last)*(days>=13?24:52)/12; }
+    perMonth=tmC(perMonth);
+    const thv=mode==='full'?perMonth:mode==='typed'?tmC(n(sbv.amt)):base/12;
+    const P0=v=>'₱'+fmt(v);
+    const note=mode==='full'?'Full month salary '+P0(thv):mode==='typed'?'Agreed amount '+P0(thv):'Standard pay + paid leave '+TM_YEAR+' '+P0(base)+' ÷ 12 = '+P0(thv);
     const ps=[...slips.filter(d=>n(d.thirteenthMonth)>0), ...Object.values(payrollSlips).filter(d=>d&&d.kind==='th13'&&d.finalizedAt&&d.bkey===tmYK('sal:'+s.id))];
     return {key:s.id, name:s.name, s, duty:s.duty||s.position, status:s.status, slips:slips.length,
-            base, th:base/12, bkey:tmYK('sal:'+s.id), bonus:bonusOf(tmYK('sal:'+s.id)),
+            base, th:thv, mode, sbAmt:sbv.amt, perMonth, note, bkey:bk, bonus:bonusOf(tmYK('sal:'+s.id)),
             paid:ps.reduce((a,d)=>a+n(d.thirteenthMonth)+n(d.bonus),0), paidDate:ps.reduce((a,d)=>String(d.finalizedAt)>a?String(d.finalizedAt):a,'').slice(0,10)};
   }).filter(r=>r.slips>0 || r.status!=='Resigned').sort((a,b)=>a.name.localeCompare(b.name));
   // People who appear in both tables (earned trip pay AND are on salaried pay, e.g. moved to yard supervisor): link the two rows
@@ -6923,7 +6935,7 @@ function tmReportHTML(m,print){
   const P=v=>'₱'+fmt(v);
   const R='text-align:right';
   const st=tmStore();
-  const inp=(id,attrs,val,ph,w)=>print?(val===''||val==null?'—':P(n(val))):`<input type="text" inputmode="decimal" class="form-input" id="${id}" ${attrs} value="${dirEsc(val==null?'':val)}" placeholder="${dirEsc(ph==null?'0':ph)}" style="width:${w||96}px;text-align:right" oninput="${attrs.startsWith('data-r')?'tmSetRate(this)':attrs.indexOf('data-f')>=0?'tmSetPRate(this)':'tmSetBonus(this)'}">`;
+  const inp=(id,attrs,val,ph,w)=>print?(val===''||val==null?'—':P(n(val))):`<input type="text" inputmode="decimal" class="form-input" id="${id}" ${attrs} value="${dirEsc(val==null?'':val)}" placeholder="${dirEsc(ph==null?'0':ph)}" style="width:${w||96}px;text-align:right" oninput="${attrs.startsWith('data-r')?'tmSetRate(this)':attrs.indexOf('data-f')>=0?'tmSetPRate(this)':attrs.indexOf('data-sb')>=0?'tmSetBasisAmt(this)':'tmSetBonus(this)'}">`;
   const card=(label,val,sub,strong)=>`<div style="background:var(--card,#fff);border:1px solid var(--border,#ccc);border-radius:8px;padding:10px 14px;min-width:140px;${strong?'border-width:2px':''}"><div style="font-size:11px;color:var(--text2,#666)">${label}</div><div style="font-size:${strong?'20':'16'}px;font-weight:700">${val}</div>${sub?`<div style="font-size:10px;color:var(--text2,#666)">${sub}</div>`:''}</div>`;
   const T=m.T;
   const shortD=d=>d?new Date(d+'T00:00:00').toLocaleDateString('en-PH',{month:'short',day:'numeric'}):'';
@@ -6973,17 +6985,19 @@ function tmReportHTML(m,print){
   // ---- salaried table
   h+=`<h3 style="margin:18px 0 6px;font-size:14px">Office / Admin / Mechanic (salaried — standard pay on finalized slips)</h3>
   <div style="overflow-x:auto"><table class="data-table" style="width:100%"><thead><tr>
-    <th>Name</th><th>Status</th><th>Duty</th><th style="${R}">Slips</th><th style="${R}">Standard pay YTD</th><th style="${R}">13th month (÷ 12)</th><th style="${R}">Bonus</th><th style="${R}">Total</th><th style="${R}">Paid</th></tr></thead><tbody>`;
+    <th>Name</th><th>Status</th><th>Duty</th><th style="${R}">Slips</th><th style="${R}">Standard pay + paid leave YTD</th><th>13th month basis</th><th style="${R}">13th month</th><th style="${R}">Bonus</th><th style="${R}">Total</th><th style="${R}">Paid</th></tr></thead><tbody>`;
   m.salRows.forEach((r,i)=>{
     h+=`<tr><td style="font-weight:600">${dirEsc(r.name)}${r.trip?`<div style="font-size:10px;font-weight:400;color:var(--accent,#d68910)">combined: incl. ${r.trip.drv+r.trip.hlp} trips, 13th ${P(r.trip.th)}</div>`:''}</td><td>${tmBadge(r.status)}</td><td>${dirEsc(r.duty)}</td>
-      <td style="${R}">${r.slips}</td><td style="${R}">${P(r.base)}</td><td style="${R};font-weight:600">${P(r.th)}</td>
+      <td style="${R}">${r.slips}</td><td style="${R}">${P(r.base)}</td>
+      <td>${print?(r.mode==='full'?'Full month':r.mode==='typed'?'Typed amount':'From slips ÷ 12'):`<select onchange="tmSetBasis('${dirEsc(r.bkey)}',this.value)" style="font-size:12px"><option value="slips"${r.mode==='slips'?' selected':''}>From slips ÷ 12</option><option value="full"${r.mode==='full'?' selected':''}>Full month (${P(r.perMonth)})</option><option value="typed"${r.mode==='typed'?' selected':''}>Typed amount</option></select>${r.mode==='typed'?' '+inp('tm-sb-'+i,'data-k="'+dirEsc(r.bkey)+'" data-sb="1"',r.sbAmt,'amount',80):''}`}</td>
+      <td style="${R};font-weight:600">${P(r.th)}</td>
       <td style="${R}">${inp('tm-bs-'+i,'data-k="'+dirEsc(r.bkey)+'"',(st.bonus[r.bkey]||{}).amt)}</td><td style="${R};font-weight:700">${P(r.th+r.bonus)}</td><td style="${R}">${payCell(r)}</td></tr>`;
   });
-  if(!m.salRows.length) h+=`<tr><td colspan="9" style="color:var(--text2,#666)">No salaried staff found.</td></tr>`;
+  if(!m.salRows.length) h+=`<tr><td colspan="10" style="color:var(--text2,#666)">No salaried staff found.</td></tr>`;
   const st2=m.salRows.reduce((a,r)=>({base:a.base+r.base,th:a.th+r.th,b:a.b+r.bonus,pd:a.pd+r.paid}),{base:0,th:0,b:0,pd:0});
-  h+=`<tr style="font-weight:700;border-top:2px solid var(--border,#999)"><td>Subtotal</td><td></td><td></td><td></td><td style="${R}">${P(st2.base)}</td><td style="${R}">${P(st2.th)}</td><td style="${R}">${P(st2.b)}</td><td style="${R}">${P(st2.th+st2.b)}</td><td style="${R}">${P(st2.pd)}</td></tr>`;
+  h+=`<tr style="font-weight:700;border-top:2px solid var(--border,#999)"><td>Subtotal</td><td></td><td></td><td></td><td style="${R}">${P(st2.base)}</td><td></td><td style="${R}">${P(st2.th)}</td><td style="${R}">${P(st2.b)}</td><td style="${R}">${P(st2.th+st2.b)}</td><td style="${R}">${P(st2.pd)}</td></tr>`;
   h+=`</tbody></table></div>`;
-  h+=`<div style="font-size:11px;color:var(--text2,#666);margin-top:10px">Salaried 13th month counts only finalized slips, so it grows as each pay period is finalized. Holiday pay, leave pay, bonus and other pay on slips are not part of the base. Paid turns on by itself when a payslip with a 13th Month amount is finalized (Payroll or Office Payroll); ⚠ means the amount paid differs from today's figure. Own-rate boxes only change the grey Fixed-rate reference; the box under Solo adj. sets that person's own solo adjustment per solo trip (blank = default). Solo trips = trips the driver did with no helper (they usually pay more). A trip counts when that person was paid for it (foul, preload-only and unpriced entries are skipped).</div>`;
+  h+=`<div style="font-size:11px;color:var(--text2,#666);margin-top:10px">Salaried 13th month counts only finalized slips, so it grows as each pay period is finalized. Paid leave counts like standard pay; holiday pay, bonus and other pay on slips are not part of the base. Basis: From slips ÷ 12 (default), Full month (latest pay period × periods in a month), or a typed amount. Paid turns on by itself when a payslip with a 13th Month amount is finalized (Payroll or Office Payroll); ⚠ means the amount paid differs from today's figure. Own-rate boxes only change the grey Fixed-rate reference; the box under Solo adj. sets that person's own solo adjustment per solo trip (blank = default). Solo trips = trips the driver did with no helper (they usually pay more). A trip counts when that person was paid for it (foul, preload-only and unpriced entries are skipped).</div>`;
   h+=tmPlanHTML(m,print);
   return h;
 }
@@ -7293,7 +7307,7 @@ function th13Set(f,v){
 // Trips / trip pay / standard pay behind a 13th month figure
 function th13PayInfo(r){
   const t=r.trip||(r.base==null?r:null);
-  return {tripCount:t?t.drv+t.hlp:0, tripTotal:t?tmC(t.earn-(t.soloDed||0)):0, stdPay:r.base!=null?tmC(r.base):0};
+  return {tripCount:t?t.drv+t.hlp:0, tripTotal:t?tmC(t.earn-(t.soloDed||0)):0, stdPay:(r.base!=null&&(!r.mode||r.mode==='slips'))?tmC(r.base):0, basisNote:(r.base!=null&&r.mode&&r.mode!=='slips')?(r.mode==='full'?'Full month salary':'Agreed amount'):''};
 }
 function th13Draft(r,c){
   const s=r.s||findStaffByName(r.name)||{};
@@ -7303,7 +7317,8 @@ function th13Draft(r,c){
 }
 function th13Note(r){
   const P=v=>'₱'+fmt(v), y=TM_YEAR;
-  if(r.trip) return '(Trip pay '+P(tmC(r.trip.earn-r.trip.soloDed))+' + standard pay '+P(r.base)+') ÷ 12 = '+P(r.th);
+  if(r.trip && (!r.mode||r.mode==='slips')) return '(Trip pay '+P(tmC(r.trip.earn-r.trip.soloDed))+' + standard pay '+P(r.base)+') ÷ 12 = '+P(r.th);
+  if(r.base!=null && r.note) return r.note;
   if(r.base!=null) return 'Standard pay '+y+' '+P(r.base)+' ÷ 12 = '+P(r.th);
   return r.soloDed>0 ? '(Trip pay '+y+' '+P(r.earn)+' − solo adj. '+P(r.soloDed)+') ÷ 12 = '+P(r.th) : 'Trip pay '+y+' '+P(r.earn)+' ÷ 12 = '+P(r.th);
 }
@@ -7441,9 +7456,10 @@ function th13SlipHTML(d){
   const P=slipP, x=th13SlipData(d);
   let rows='';
   if(!x.sal) rows+=slipTr('Number of trips',x.t.count)+slipTr('Total trip pay',P(x.p.net));
-  if(x.std>0||x.sal) rows+=slipTr('Standard pay '+d.year,P(x.std));
+  if(d.basisNote) rows+=slipTr(d.basisNote+' '+d.year,P(n(d.thirteenthMonth)));
+  else if(x.std>0||x.sal) rows+=slipTr('Standard pay '+d.year,P(x.std));
   if(!x.sal&&x.std>0) rows+=slipTr('Total earnings',P(tmC(x.p.net+x.std)));
-  rows+=slipTr('13th Month (÷ 12)',P(n(d.thirteenthMonth)),true);
+  rows+=slipTr(d.basisNote?'13th Month':'13th Month (÷ 12)',P(n(d.thirteenthMonth)),true);
   if(n(d.bonus)>0) rows+=slipTr('Bonus',P(n(d.bonus)));
   rows+=slipGap+slipTr('CA balance before',P(x.caBefore))+slipTr('Less CA deduction',P(x.ded))+slipTr('CA balance after',P(x.caAfter),true)+slipGap;
   if(Math.abs(x.round)>0.004) rows+=slipTr('Rounding',P(x.round));
@@ -7621,7 +7637,7 @@ function tm13Note(kind,amt){
     const m=tmBuild(), P=v=>'₱'+fmt(v);
     if(off){
       const r=m.salRows.find(x=>x.s&&x.s.id===sal.id);
-      if(r){ calc=r.th; text='Standard pay '+year+' '+P(r.base)+' ÷ 12 = '+P(r.th); }
+      if(r){ calc=r.th; text=r.note||('Standard pay '+year+' '+P(r.base)+' ÷ 12 = '+P(r.th)); }
     }else{
       const r=m.tripRows.find(x=>x.name===name);
       if(r){
@@ -7678,6 +7694,12 @@ function tmSetPRate(el){
   const st=tmStore(), k=el.dataset.k, f=el.dataset.f;
   const cur={...(st.prate[k]||{})}; cur[f]=el.value; cur._u=new Date().toISOString();
   st.prate[k]=cur; tmWrite(st); renderTh13();
+}
+function tmSetBasis(k,mode){
+  const st=tmStore(), o=st.sb[k]||{}; st.sb[k]={mode,amt:o.amt||'',_u:new Date().toISOString()}; tmWrite(st); renderTh13();
+}
+function tmSetBasisAmt(el){
+  const st=tmStore(), o=st.sb[el.dataset.k]||{mode:'typed'}; st.sb[el.dataset.k]={mode:'typed',amt:el.value,_u:new Date().toISOString()}; tmWrite(st); renderTh13();
 }
 function tmSetBonus(el){
   const st=tmStore(); st.bonus[el.dataset.k]={amt:el.value,_u:new Date().toISOString()};
