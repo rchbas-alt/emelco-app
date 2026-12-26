@@ -150,6 +150,7 @@ body.role-operations .owner-only{display:none!important}
 
 <div class="tabs">
   <div class="tab active" data-tab="entries" onclick="switchTab('entries')">🧾 Entries</div>
+  <div class="tab owner-only" data-tab="funds" onclick="switchTab('funds')">💰 Funds</div>
   <div class="tab owner-only" data-tab="monthly" onclick="switchTab('monthly')">📅 Monthly</div>
   <div class="tab owner-only" data-tab="budget" onclick="switchTab('budget')">🎯 Budget</div>
   <div class="tab owner-only" data-tab="cushion" onclick="switchTab('cushion')">💧 Cushion</div>
@@ -174,9 +175,34 @@ body.role-operations .owner-only{display:none!important}
     </div>
     <div class="hint">Truck repairs, tires and battery are entered in the <strong>Fleet</strong> module's Maintenance Log, not here, so nothing is counted twice.</div>
     <div class="table-wrapper"><table id="entry-table">
-      <thead><tr><th>Date</th><th>Item</th><th>Where / plate</th><th style="text-align:right">Amount</th><th>Remark</th><th>By</th><th></th></tr></thead>
+      <thead><tr><th>Date</th><th>Item</th><th>Where / plate</th><th style="text-align:right">Amount</th><th>Paid by</th><th>Remark</th><th>By</th><th></th></tr></thead>
       <tbody></tbody>
     </table></div>
+  </div>
+
+  <!-- ===== FUNDS ===== -->
+  <div class="page" id="page-funds">
+    <div id="fund-msg"></div>
+    <div id="fund-body">
+      <div class="stats-row" id="fund-stats"></div>
+      <div class="toolbar">
+        <button class="btn btn-primary" onclick="openMove('in')">＋ Money in</button>
+        <button class="btn btn-primary" onclick="openEntry()">＋ Expense</button>
+        <button class="btn btn-ghost" onclick="openMove('out')">＋ Other payment</button>
+        <div class="spacer"></div>
+        <button class="btn btn-ghost btn-sm" onclick="openPurposes()">Edit purposes</button>
+        <button class="btn btn-ghost btn-sm" onclick="openOpening()">Starting balance</button>
+        <button class="btn btn-ghost btn-sm" onclick="exportFunds()">⬇ CSV</button>
+      </div>
+      <div class="hint">Trip budgets come from Trip Entry by themselves and are placed in the week of the trip date. Click a week to see its details.</div>
+      <div class="table-wrapper"><table id="fund-weeks"></table></div>
+      <div class="section-title">Where the money went <select class="filter-select" id="fund-month" onchange="fundMonth=this.value;renderFunds()"></select></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;align-items:start">
+        <div class="table-wrapper"><table id="fund-where"></table></div>
+        <div class="table-wrapper"><table id="fund-people"></table></div>
+      </div>
+      <div class="hint">“Paid directly” is someone's own money or card. It is recorded, but the fund balance stays the same. Click a line to see its entries.</div>
+    </div>
   </div>
 
   <!-- ===== MONTHLY ===== -->
@@ -262,13 +288,17 @@ body.role-operations .owner-only{display:none!important}
   <div class="modal-header"><div><div class="modal-title" id="entry-title">Add expense</div><div class="modal-subtitle">Record what was paid, on the date it was paid.</div></div><div class="modal-close" onclick="closeModal('entry-modal')">✕</div></div>
   <div class="modal-body"><div class="form-grid">
     <div class="form-grid g2">
-      <div class="form-group"><label class="form-label">Date <span class="req">*</span></label><input type="date" class="form-input" id="e-date"></div>
+      <div class="form-group"><label class="form-label">Date <span class="req">*</span></label><input type="date" class="form-input" id="e-date" onchange="entryPaidReq()"></div>
       <div class="form-group"><label class="form-label">Amount (₱) <span class="req">*</span></label><input type="number" step="0.01" min="0" class="form-input" id="e-amount" placeholder="0.00"></div>
     </div>
     <div class="form-group"><label class="form-label">Item <span class="req">*</span></label><select class="form-select" id="e-cat" onchange="entryCatChanged()"></select><div class="form-hint" id="e-cat-hint"></div></div>
     <div class="form-grid g2">
       <div class="form-group" id="e-place-wrap"><label class="form-label">Place</label><select class="form-select" id="e-place"></select></div>
       <div class="form-group" id="e-plate-wrap"><label class="form-label">Truck plate <span class="req">*</span></label><input class="form-input" id="e-plate" list="dl-plates" placeholder="e.g. CBP4390" style="text-transform:uppercase"><datalist id="dl-plates"></datalist></div>
+    </div>
+    <div class="form-grid g2">
+      <div class="form-group"><label class="form-label">Paid by <span class="req" id="e-paid-req">*</span></label><select class="form-select" id="e-paidby" onchange="fillMethods($('#e-method'),this.value)"></select></div>
+      <div class="form-group"><label class="form-label">Method</label><select class="form-select" id="e-method"></select></div>
     </div>
     <div class="form-group"><label class="form-label">Remark <span class="req" id="e-remark-req" style="display:none">* required for Other</span></label><textarea class="form-textarea" id="e-remark" placeholder="What was it for?"></textarea></div>
   </div></div>
@@ -277,6 +307,56 @@ body.role-operations .owner-only{display:none!important}
     <button class="btn btn-ghost" onclick="closeModal('entry-modal')">Cancel</button>
     <button class="btn btn-primary" onclick="saveEntry()">Save</button>
   </div>
+</div></div>
+
+<!-- FUND: money in / other payment -->
+<div class="modal-overlay" id="fund-move-modal"><div class="modal">
+  <div class="modal-header"><div><div class="modal-title" id="fm-title">Money in</div><div class="modal-subtitle" id="fm-sub"></div></div><div class="modal-close" onclick="closeModal('fund-move-modal')">✕</div></div>
+  <div class="modal-body"><div class="form-grid">
+    <div class="form-grid g2">
+      <div class="form-group"><label class="form-label">Date <span class="req">*</span></label><input type="date" class="form-input" id="fm-date"></div>
+      <div class="form-group"><label class="form-label">Amount (₱) <span class="req">*</span></label><input type="number" step="0.01" min="0" class="form-input" id="fm-amount" placeholder="0.00"></div>
+    </div>
+    <div class="form-grid g2">
+      <div class="form-group"><label class="form-label"><span id="fm-who-label">From</span> <span class="req">*</span></label><select class="form-select" id="fm-who" onchange="moveWhoChanged()"></select></div>
+      <div class="form-group"><label class="form-label">Method</label><select class="form-select" id="fm-method"></select></div>
+    </div>
+    <div class="form-hint" id="fm-hint"></div>
+    <div class="form-group" id="fm-purpose-wrap"><label class="form-label">Purpose <span class="req">*</span></label><select class="form-select" id="fm-purpose"></select></div>
+    <div class="form-group"><label class="form-label">Note / reference</label><input class="form-input" id="fm-note" placeholder="Optional"></div>
+  </div></div>
+  <div class="modal-footer">
+    <button class="btn btn-danger" id="fm-delete" style="margin-right:auto;display:none" onclick="deleteMove()">Delete</button>
+    <button class="btn btn-ghost" onclick="closeModal('fund-move-modal')">Cancel</button>
+    <button class="btn btn-primary" onclick="saveMove()">Save</button>
+  </div>
+</div></div>
+
+<!-- FUND: starting balance -->
+<div class="modal-overlay" id="fund-open-modal"><div class="modal">
+  <div class="modal-header"><div><div class="modal-title">Starting balance</div><div class="modal-subtitle">Everything Michelle holds for EMELCO that Sunday morning: cash, GCash and bank, before Rhoda's new money.</div></div><div class="modal-close" onclick="closeModal('fund-open-modal')">✕</div></div>
+  <div class="modal-body"><div class="form-grid g2">
+    <div class="form-group"><label class="form-label">Start date (Sunday)</label><input type="date" class="form-input" id="fo-date"></div>
+    <div class="form-group"><label class="form-label">Counted amount (₱)</label><input type="number" step="0.01" min="0" class="form-input" id="fo-amount" placeholder="0.00"></div>
+  </div></div>
+  <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('fund-open-modal')">Cancel</button><button class="btn btn-primary" onclick="saveOpening()">Save</button></div>
+</div></div>
+
+<!-- FUND: purposes -->
+<div class="modal-overlay" id="fund-purpose-modal"><div class="modal">
+  <div class="modal-header"><div><div class="modal-title">Edit purposes</div><div class="modal-subtitle">Normal expense items (rent, Meralco, office…) are edited in the Categories tab.</div></div><div class="modal-close" onclick="closeModal('fund-purpose-modal')">✕</div></div>
+  <div class="modal-body"><div id="fp-list"></div>
+    <div class="section-title">Add a purpose</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><input class="form-input" id="fp-new" placeholder="New purpose" style="flex:1;min-width:160px;width:auto"><select class="form-select" id="fp-use" style="width:auto"><option value="out">Other payment</option><option value="in">Money in</option></select><button class="btn btn-primary" onclick="addPurpose()">Add</button></div>
+  </div>
+  <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('fund-purpose-modal')">Done</button></div>
+</div></div>
+
+<!-- FUND: list (week / purpose / person) -->
+<div class="modal-overlay" id="fund-modal"><div class="modal" style="max-width:1020px">
+  <div class="modal-header"><div><div class="modal-title" id="fund-list-title"></div><div class="modal-subtitle" id="fund-list-sub"></div></div><div class="modal-close" onclick="closeFundList()">✕</div></div>
+  <div class="modal-body"><div class="drill-sum" id="fund-list-sum"></div><div id="fund-list-body"></div></div>
+  <div class="modal-footer"><button class="btn btn-ghost" onclick="closeFundList()">Close</button></div>
 </div></div>
 
 <!-- CATEGORY MODAL -->
@@ -362,7 +442,7 @@ body.role-operations .owner-only{display:none!important}
 
 <div class="toast-container" id="toasts"></div>
 <script>
-const APP_VERSION = '202611142200'; // 2026-11-14: driver/helper 13th month, bonus and other pay from finalized weekly slips counted as their own payroll line. Earlier:  Expenses module, phase 1 (standalone — index.html and fleet.html untouched)
+const APP_VERSION = '202612261430'; // 2026-12-26: Funds tab (EMELCO Fund week by week, own file) and "Paid by" on expenses. Earlier: 2026-11-14: driver/helper 13th month, bonus and other pay from finalized weekly slips counted as their own payroll line. Earlier:  Expenses module, phase 1 (standalone — index.html and fleet.html untouched)
 
 // ---- proxy wiring: identical mechanism to index.html / fleet.html / billing.html ----
 const PROXY_URL    = 'https://emelco-proxy.rchbas.workers.dev';
@@ -372,16 +452,21 @@ const FLEET_FILE   = 'emelco_fleet_2026.json';   // read-only: plates + maintena
 const TRIPS_FILE   = 'emelco_data.json';          // read-only: revenue, for the 25% comparison
 const PAYROLL_FILE = 'emelco_payroll_2026.json';  // read-only: finalized office/admin payslips
 const BILLING_FILE = 'emelco_billing_2026.json';  // read-only: submitted / paid billing entries (for the cash forecast)
+const FUNDS_FILE   = 'emelco_funds.json';         // Funds tab: money in, other payments, starting balance (Management only)
 const VERSION_FILE = 'app_version.json';
 const EXP_API   = `${PROXY_URL}/contents/${EXP_FILE}`;
 const FLEET_API = `${PROXY_URL}/contents/${FLEET_FILE}`;
 const TRIPS_API = `${PROXY_URL}/contents/${TRIPS_FILE}`;
 const PAYROLL_API = `${PROXY_URL}/contents/${PAYROLL_FILE}`;
 const BILLING_API = `${PROXY_URL}/contents/${BILLING_FILE}`;
+const FUNDS_API = `${PROXY_URL}/contents/${FUNDS_FILE}`;
 const VERSION_API = `${PROXY_URL}/contents/${VERSION_FILE}`;
 const HDRS = { 'X-Proxy-Auth':PROXY_SECRET, Accept:'application/vnd.github.v3+json' };
 const OPEX_RATE = 0.25;   // same flat estimate index.html uses per trip (Rate + Surcharge)
 let expSha = null;
+const FUND_START = '2027-01-03';   // first Sunday of the EMELCO Fund
+const PEOPLE = ['Rhoda','Ruchan','Michelle'];
+const FUND_METHODS = ['Cash','GCash','BPI','BDO'], ALL_METHODS = [...FUND_METHODS,'Security Bank CC','BPI CC','Other CC'];
 
 // Same shared codes as the other modules. Simple UI gate for a small trusted team.
 const ACCESS_CODES = { owner:'emelco2026', operations:'ops2026' };
@@ -527,7 +612,7 @@ let STATE = freshState();
 function defaultCushion(){ return { cash:null, cashDate:'', minMode:'months', minValue:2, costOverride:null, speed:'cautious', _u:'' }; }
 function freshState(){ return { version:1, categories:defaultCategories(), places:DEFAULT_PLACES.slice(), entries:[], budgets:[], capital:[], deletionLog:[], cushion:defaultCushion() }; }
 let FLEET = { plates:[], maintenance:[], loaded:false };
-let TRIPS = { monthRS:{}, list:[], loaded:false, error:'' };
+let TRIPS = { monthRS:{}, list:[], fund:[], loaded:false, error:'' };
 let BILLING = { entries:[], loaded:false, error:'' };
 let PAYROLL = { byMonth:{}, list:[], loaded:false, error:'', slips:0, tripExtra:[], tripByMonth:{} };
 let viewMode = localStorage.getItem('emelco_exp_view')||'spread';
@@ -612,7 +697,7 @@ async function loadFleet(){
     if(got.__missing) return;
     const d=got.data||{};
     FLEET.plates=(d.trucks||[]).filter(t=>t.plate).map(t=>({plate:t.plate,status:t.status||''}));
-    FLEET.maintenance=(d.maintenance||[]).map(m=>({date:m.date||'',amount:n(m.amount),plate:m.plate||'',category:m.category||''}));
+    FLEET.maintenance=(d.maintenance||[]).map(m=>({id:m.id||'',description:m.description||'',date:m.date||'',amount:n(m.amount),plate:m.plate||'',category:m.category||''}));
     FLEET.loaded=true;
   }catch(e){ console.warn('Fleet read failed',e); }
 }
@@ -632,9 +717,15 @@ async function loadTripsRevenue(){
       const cost=diesel+n(t.toll)+n(t.food)+n(t.passway)+n(t.parking)+n(t.checker)+n(t.load)+n(t.gcash)+n(t.maint)+n(t.otherExp)+n(t.manoDrv)+n(t.manoH1)+n(t.manoH2)+n(t.manoOthers)+n(t.drvPay)+n(t.h1Pay)+n(t.h2Pay);
       return {start:String(t.tripStartDate||'').slice(0,10),client:t.client||'',status:String(t.status||'').toLowerCase(),cutoff:String(t.cutoff||'').trim(),rs,cost};
     }).filter(t=>t.start);
+    // Funds: budget given per trip, and what the trip used (same expense total as the trip list, without driver/helper pay)
+    TRIPS.fund=trips.filter(t=>t.tripStartDate).map(t=>{
+      const dEnt=Array.isArray(t.dieselEntries)?t.dieselEntries.reduce((s,d)=>s+n(d.amount),0):0;
+      return {id:String(t.id||t.code||''),start:String(t.tripStartDate).slice(0,10),budget:n(t.budget),plate:t.plate||'',driver:t.driver||'',area:t.area||'',group:t.isMilkRun?(t.tripGroupId||''):'',noDriver:!!t.noDriverFlag,
+        used:(dEnt||n(t.dieselPrice)*n(t.dieselLiter))+n(t.toll)+n(t.food)+n(t.passway)+n(t.parking)+n(t.checker)+n(t.load)+n(t.gcash)+n(t.maint)+n(t.otherExp)};
+    });
     TRIPS.monthRS=m; TRIPS.loaded=true; TRIPS.error='';
   }catch(e){ TRIPS.error=String(e.message||e); console.warn('Trips read failed',e); }
-  renderMonthly(); if(typeof renderCushion==='function') renderCushion();
+  renderMonthly(); if(typeof renderCushion==='function') renderCushion(); renderFunds();
 }
 
 // Owner only: submitted and paid billing entries — read-only, used only for the cash forecast.
@@ -716,7 +807,299 @@ async function boot(){
   }catch(e){ console.warn('backup merge skipped',e); }
   await loadFleet();
   renderAll();
-  if(isOwner()){ loadTripsRevenue(); loadPayroll(); loadBilling(); }
+  if(isOwner()){ loadFunds(); loadTripsRevenue(); loadPayroll(); loadBilling(); }
+}
+</script>
+<script>
+/* ============================================================
+   Funds — EMELCO Fund, week by week (Sunday to Saturday). Management only.
+   Own data file, so an older open tab of this page can never overwrite it.
+   Nothing here changes OPEX: ordinary expenses stay in STATE.entries and only carry "paid by";
+   trip budgets are read from the trip list, maintenance from the Fleet log.
+   ============================================================ */
+const LEFTOVER='Trip leftover returned';
+const TRIP_PURPOSE='Trip budget', FLEET_PURPOSE='Maintenance (Fleet log)';
+function defaultFundPurposes(){
+  const P=(id,name,use)=>({id,name,use,active:true,_u:'seed'});
+  return [P('fp-weekly','Weekly trip budget','in'),P('fp-extra','Extra funds','in'),P('fp-build','Office construction','out'),P('fp-ca','Cash advance (new cash given)','out'),P('fp-topup','Trip top-up','out'),P('fp-other','Other','out')];
+}
+function freshFunds(){ return { version:1, opening:null, purposes:defaultFundPurposes(), moves:[], fleetPay:[], tripMarks:[], deletionLog:[] }; }
+let FUNDS=freshFunds(), fundsSha=null, fundsReady=false, fundsError='', fundsTimer=null, fundsSaving=false, fundsDirty=false;
+let fundMonth='', moveMode='in', editingMoveId=null, FUND_LIST=null;
+
+function normFunds(d){
+  const s=freshFunds(); d=d||{};
+  s.opening=d.opening||null; if(d.purposes&&d.purposes.length) s.purposes=d.purposes;
+  ['moves','fleetPay','tripMarks','deletionLog'].forEach(k=>{ s[k]=d[k]||[]; });
+  s.savedAt=d.savedAt; s.savedBy=d.savedBy; return s;
+}
+function mergeFunds(local,remote){
+  const out=normFunds(remote);
+  ['purposes','moves','fleetPay','tripMarks'].forEach(k=>{ out[k]=mergeById(out[k],local[k]); });
+  if(String((local.opening||{})._u||'')>String((out.opening||{})._u||'')) out.opening=local.opening;
+  const seen=new Set(out.deletionLog.map(x=>x.deletedAt+x.ref));
+  (local.deletionLog||[]).forEach(x=>{ if(!seen.has(x.deletedAt+x.ref)) out.deletionLog.push(x); });
+  const gone=new Set(out.deletionLog.map(x=>x.ref)); out.moves=out.moves.filter(m=>!gone.has(m.id));
+  return out;
+}
+async function loadFunds(){
+  if(!isOwner()) return;
+  try{
+    const got=await cloudGetJSON(FUNDS_API);
+    if(got.__missing){ FUNDS=freshFunds(); fundsSha=null; } else { FUNDS=normFunds(got.data); fundsSha=got.sha; }
+    fundsReady=true; fundsError='';
+    const bk=localStorage.getItem('emelco_funds_backup');
+    if(bk){ try{ FUNDS=mergeFunds(normFunds(JSON.parse(bk)),FUNDS); saveFunds(); }catch(e){ console.warn('funds backup merge skipped',e); } }
+  }catch(e){ fundsReady=false; fundsError=String(e.message||e); console.warn('Funds read failed',e); }
+  renderFunds();
+}
+function saveFunds(){
+  if(!fundsReady) return;
+  fundsDirty=true; clearTimeout(fundsTimer); setSync('⏳ saving…','var(--accent)');
+  try{ localStorage.setItem('emelco_funds_backup',JSON.stringify(FUNDS)); }catch(_){}
+  fundsTimer=setTimeout(doSaveFunds,800);
+}
+async function doSaveFunds(){
+  if(fundsSaving) return; fundsSaving=true; fundsDirty=false; let again=false;
+  try{
+    FUNDS.savedAt=nowISO(); FUNDS.savedBy=currentName;
+    const body={ message:`Funds update ${new Date().toLocaleString('en-PH')}`, content:toB64Utf8(JSON.stringify(FUNDS,null,2)) };
+    if(fundsSha) body.sha=fundsSha;
+    const r=await fetch(FUNDS_API,{method:'PUT',headers:{...HDRS,'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(r.ok){ const d=await r.json(); fundsSha=d.content.sha; setSync('☁️ saved','var(--green)'); if(!fundsDirty) localStorage.removeItem('emelco_funds_backup'); }
+    else if(r.status===409||r.status===422){
+      const got=await cloudGetJSON(FUNDS_API);
+      if(got.__missing) throw new Error('PUT '+r.status);
+      fundsSha=got.sha; FUNDS=mergeFunds(FUNDS,got.data); renderFunds(); toast('Another device saved first — merged latest','error'); again=true;
+    } else throw new Error('PUT '+r.status);
+  }catch(e){ console.error(e); setSync('⚠️ Funds not saved — kept on this device','var(--red)'); toast('Funds could not be saved to the cloud. Your entry is kept on this device — press Sync to try again.','error'); }
+  finally{ fundsSaving=false; }
+  if(again||fundsDirty) saveFunds();
+}
+
+/* ---- weeks ---- */
+const dUTC=s=>new Date(s+'T00:00:00Z');
+function addDays(s,k){ const d=dUTC(s); d.setUTCDate(d.getUTCDate()+k); return d.toISOString().slice(0,10); }
+function weekStartOf(s){ return addDays(s,-dUTC(s).getUTCDay()); }
+function dShort(s){ return Number(s.slice(8,10))+' '+MONTHS[Number(s.slice(5,7))-1]; }
+function weekLabel(w){ const e=addDays(w,6); return (w.slice(0,7)===e.slice(0,7)?Number(w.slice(8)):dShort(w))+'–'+dShort(e)+' '+e.slice(0,4); }
+function fundStart(){ return (FUNDS.opening&&FUNDS.opening.date)||FUND_START; }
+function payerLabel(p){ return p==='fund'?'EMELCO Fund':(p||'Not set'); }
+function methodsFor(p){ return p==='fund'||!p?FUND_METHODS:ALL_METHODS; }
+function fundPurpose(id){ const p=FUNDS.purposes.find(x=>x.id===id); return p?p.name:'(removed purpose)'; }
+const fleetKey=m=>m.id||[m.date,m.plate,m.amount].join('|');
+
+// Every money line since the start date, in one shape. kind: in | out (from fund) | direct (someone's own money) | unset
+function fundRows(){
+  const s=fundStart(), rows=[], kindOf=p=>p==='fund'?'out':p?'direct':'unset';
+  FUNDS.moves.forEach(m=>{ if(!(m.date>=s)) return;
+    if(m.kind==='in') rows.push({kind:'in',date:m.date,amount:n(m.amount),pkey:m.from===LEFTOVER?'trip':'in:'+m.purposeId,purpose:m.from===LEFTOVER?TRIP_PURPOSE:fundPurpose(m.purposeId),left:m.from===LEFTOVER,detail:m.note||'',who:m.from,method:m.method||'',src:'move',ref:m.id,edited:!!(m.hist&&m.hist.length)});
+    else rows.push({kind:kindOf(m.paidBy),date:m.date,amount:n(m.amount),pkey:'fp:'+m.purposeId,purpose:fundPurpose(m.purposeId),detail:m.note||'',who:payerLabel(m.paidBy),method:m.method||'',src:'move',ref:m.id,edited:!!(m.hist&&m.hist.length)});
+  });
+  STATE.entries.forEach(e=>{ if(!(e.date>=s)) return; const c=catById(e.catId);
+    rows.push({kind:kindOf(e.paidBy),date:e.date,amount:n(e.amount),pkey:'c:'+e.catId,purpose:c?c.name:'(removed item)',detail:[e.place,e.plate,e.remark].filter(Boolean).join(' · '),who:payerLabel(e.paidBy),method:e.payMethod||'',src:'expense',ref:e.id,edited:!!(e.hist&&e.hist.length)}); });
+  const fp={}; FUNDS.fleetPay.forEach(x=>{ fp[x.id]=x; });
+  FLEET.maintenance.forEach(m=>{ if(!(m.date>=s)||!(m.amount>0)) return; const k=fleetKey(m), p=fp[k]||{};
+    rows.push({kind:kindOf(p.paidBy),date:m.date,amount:m.amount,pkey:'fleet',purpose:FLEET_PURPOSE,detail:[m.plate,m.category,m.description].filter(Boolean).join(' · '),who:payerLabel(p.paidBy),paidBy:p.paidBy||'',method:p.method||'',src:'fleet',ref:k}); });
+  (TRIPS.fund||[]).forEach(t=>{ if(!(t.start>=s)||!(t.budget>0)) return;
+    rows.push({kind:'out',date:t.start,amount:t.budget,pkey:'trip',purpose:TRIP_PURPOSE,detail:[t.plate,t.driver,t.area].filter(Boolean).join(' · '),who:'EMELCO Fund',method:'',src:'trip',ref:t.id,used:t.used}); });
+  return rows;
+}
+// Trips of one week: which still wait for a budget. A second-day MilkRun record is covered by its group; no-driver records and trips marked "no budget" don't wait.
+function tripWeek(w){
+  const e=addDays(w,6), marks=new Set(FUNDS.tripMarks.filter(x=>x.none).map(x=>x.id)), all=TRIPS.fund||[];
+  const covered=new Set(all.filter(t=>t.group&&t.budget>0).map(t=>t.group));
+  const list=all.filter(t=>t.start>=w&&t.start<=e).map(t=>{ const st=t.budget>0?'entered':t.noDriver?'none':marks.has(t.id)?'marked':(t.group&&covered.has(t.group))?'none':'waiting'; return Object.assign({st},t); });
+  const entered=list.filter(t=>t.st==='entered').length, waiting=list.filter(t=>t.st==='waiting').length;
+  return { list, entered, waiting, total:entered+waiting, budget:list.reduce((a,t)=>a+t.budget,0) };
+}
+function fundWeeks(rows){
+  const s=fundStart(), today=todayISO(), limit=weekStartOf(addDays(today,56)); let last=weekStartOf(today);
+  rows.forEach(r=>{ if(r.kind==='in'||r.kind==='out'){ const w=weekStartOf(r.date); if(w>last&&w<=limit) last=w; } });
+  if(last<s) last=weekStartOf(s);
+  const out=[]; let bal=n(FUNDS.opening&&FUNDS.opening.amount);
+  for(let w=weekStartOf(s);w<=last;w=addDays(w,7)){
+    const e=addDays(w,6), rs=rows.filter(r=>r.date>=w&&r.date<=e), sum=f=>rs.filter(f).reduce((a,r)=>a+r.amount,0), tw=tripWeek(w);
+    const o={w,e,start:bal,inn:sum(r=>r.kind==='in'),trip:sum(r=>r.src==='trip'),other:sum(r=>r.kind==='out'&&r.src!=='trip'),direct:sum(r=>r.kind==='direct'),unset:rs.filter(r=>r.kind==='unset').length,tw,over:e<today};
+    bal=Math.round((bal+o.inn-o.trip-o.other)*100)/100; o.end=bal; o.done=o.over&&!o.unset&&!tw.waiting; out.push(o);
+  }
+  return out;
+}
+// Average trip budget of the last 4 finished weeks in which every trip has a budget (looks back up to half a year, also before the start date)
+function avgTripBudget(){
+  const got=[]; let w=addDays(weekStartOf(todayISO()),-7);
+  for(let i=0;i<26&&got.length<4;i++,w=addDays(w,-7)){ const t=tripWeek(w); if(t.total&&!t.waiting) got.push(t.budget); }
+  return got.length?{avg:got.reduce((a,b)=>a+b,0)/got.length,n:got.length}:null;
+}
+
+/* ---- screen ---- */
+function renderFunds(){
+  if(!isOwner()||!$('#page-funds')) return;
+  const box=$('#fund-msg'), body=$('#fund-body');
+  if(!fundsReady){
+    body.style.display='none';
+    box.innerHTML=fundsError?`<div class="note"><strong>The fund file can't be opened (${esc(fundsError)}).</strong><br>Add <strong>${FUNDS_FILE}</strong> to the Worker's ALLOWED_PATHS, then press Sync. Nothing can be entered here until then, so no entry gets lost.</div>`:'<div class="note">Loading funds…</div>';
+    return;
+  }
+  body.style.display='';
+  const msgs=[];
+  if(!FUNDS.opening) msgs.push(`The fund starts on <strong>${dShort(FUND_START)} ${FUND_START.slice(0,4)}</strong> (Sunday). Count the cash that morning and enter it as the starting balance. Until then the start is ₱0. <button class="btn btn-primary btn-sm" style="margin-left:8px" onclick="openOpening()">Set starting balance</button>`);
+  if(TRIPS.error) msgs.push('Trip budgets could not be read ('+esc(TRIPS.error)+'), so the balance below is <strong>not correct yet</strong>. Press Sync.');
+  else if(!TRIPS.loaded) msgs.push('Loading trip budgets…');
+  if(!FLEET.loaded) msgs.push('The Fleet log could not be read, so maintenance is missing below. Press Sync.');
+  box.innerHTML=msgs.map(m=>`<div class="note">${m}</div>`).join('');
+
+  const rows=fundRows(), W=fundWeeks(rows), cur=W[W.length-1], today=todayISO(), av=avgTripBudget();
+  const unset=rows.filter(r=>r.kind==='unset'), waiting=W.reduce((a,o)=>a+o.tw.waiting,0), open=!W.every(o=>o.done||(!o.unset&&!o.tw.waiting));
+  $('#fund-stats').innerHTML=
+    `<div class="stat-card"><div class="stat-label">Balance in fund</div><div class="stat-value ${cur.end<0?'neg':''}">${peso(cur.end)}</div><div class="stat-sub">${open?'so far — some items are not entered yet':'all entered'} · held by Michelle</div></div>`+
+    `<div class="stat-card"><div class="stat-label">Trips without budget</div><div class="stat-value">${waiting}</div><div class="stat-sub">${waiting?'balance is too high until these are entered':'all trips entered'}</div></div>`+
+    `<div class="stat-card"><div class="stat-label">Average weekly trip budget</div><div class="stat-value">${av?peso(av.avg):'—'}</div><div class="stat-sub">${av?'last '+av.n+' complete week'+(av.n>1?'s':'')+' — guide for Sunday':'no complete week yet'}</div></div>`+
+    `<div class="stat-card"><div class="stat-label">Paid by needed</div><div class="stat-value">${unset.length}</div><div class="stat-sub">${unset.length?`<a href="#" onclick="openFundList('unset');return false" style="color:var(--accent);font-weight:700">Choose who paid</a>`:'nothing waiting'}</div></div>`;
+
+  $('#fund-weeks').innerHTML='<thead><tr><th>Week</th><th style="text-align:right">Start</th><th style="text-align:right">Money in</th><th style="text-align:right">Trip budgets</th><th style="text-align:right">Other from fund</th><th style="text-align:right">Balance</th><th>Status</th></tr></thead><tbody>'+
+    W.slice().reverse().map(o=>{
+      const t=o.tw, parts=[];
+      if(t.waiting) parts.push(`${t.entered} of ${t.total} trips entered`); else if(t.total) parts.push(`${t.total} trip${t.total>1?'s':''}`); else parts.push('no trips');
+      if(o.unset) parts.push(`${o.unset} need${o.unset>1?'':'s'} Paid by`);
+      const st=o.done?'✅ Complete':(o.over?'⏳ Waiting':o.w>today?'Not started':'⏳ This week');
+      return `<tr class="clk" onclick="openFundList('week','${o.w}')" title="Open this week"><td><strong>${weekLabel(o.w)}</strong></td><td class="num">${peso(o.start)}</td><td class="num pos">${o.inn?peso(o.inn):'—'}</td><td class="num">${o.trip?peso(o.trip):'—'}</td><td class="num">${o.other?peso(o.other):'—'}</td><td class="num ${o.end<0?'neg-cell':''}"><strong>${peso(o.end)}</strong>${o.done?'':'<br><span class="muted" style="font-size:10px">so far</span>'}</td><td>${st}<br><span class="muted" style="font-size:10px">${parts.join(' · ')}</span></td></tr>`;
+    }).join('')+'</tbody>';
+
+  // where the money went, by month
+  const months=Array.from(new Set([...rows.map(r=>monthOf(r.date)),monthOf(today<fundStart()?fundStart():today)])).sort().reverse();
+  if(!months.includes(fundMonth)&&fundMonth!=='all') fundMonth=monthOf(today<fundStart()?fundStart():today);
+  $('#fund-month').innerHTML=months.map(m=>`<option value="${m}">${monthLabel(m)}</option>`).join('')+'<option value="all">Since the start</option>'; $('#fund-month').value=fundMonth;
+  const mr=rows.filter(r=>fundMonth==='all'||monthOf(r.date)===fundMonth), G={};
+  mr.forEach(r=>{ if(r.kind==='unset'||(r.kind==='in'&&!r.left)) return; const g=G[r.pkey]=G[r.pkey]||{k:r.pkey,name:r.purpose,f:0,d:0}; if(r.kind==='in') g.f-=r.amount; else if(r.kind==='out') g.f+=r.amount; else g.d+=r.amount; });
+  const L=Object.values(G).sort((a,b)=>(b.f+b.d)-(a.f+a.d)), tf=L.reduce((a,g)=>a+g.f,0), td=L.reduce((a,g)=>a+g.d,0), z=v=>v?peso(v):'—';
+  $('#fund-where').innerHTML='<thead><tr><th>Purpose</th><th style="text-align:right">From fund</th><th style="text-align:right">Paid directly</th><th style="text-align:right">Total</th></tr></thead><tbody>'+
+    (L.length?L.map(g=>`<tr class="clk" onclick="openFundList('purpose',this.dataset.k)" data-k="${esc(g.k)}"><td class="wrap"><strong>${esc(g.name)}</strong></td><td class="num">${z(g.f)}</td><td class="num">${z(g.d)}</td><td class="num"><strong>${peso(g.f+g.d)}</strong></td></tr>`).join('')+`<tr class="row-total"><td>Total</td><td class="num">${z(tf)}</td><td class="num">${z(td)}</td><td class="num">${peso(tf+td)}</td></tr>`:'<tr><td colspan="4" class="empty">Nothing in this period yet.</td></tr>')+'</tbody>';
+  const who={}; mr.forEach(r=>{ const w=who[r.who]=who[r.who]||{i:0,d:0}; if(r.kind==='in'&&!r.left) w.i+=r.amount; if(r.kind==='direct') w.d+=r.amount; });
+  const P=PEOPLE.filter(p=>who[p]&&(who[p].i||who[p].d));
+  $('#fund-people').innerHTML='<thead><tr><th>Person</th><th style="text-align:right">Put into fund</th><th style="text-align:right">Paid directly</th><th style="text-align:right">Total</th></tr></thead><tbody>'+
+    (P.length?P.map(p=>`<tr class="clk" onclick="openFundList('person','${p}')"><td><strong>${p}</strong></td><td class="num">${z(who[p].i)}</td><td class="num">${z(who[p].d)}</td><td class="num"><strong>${peso(who[p].i+who[p].d)}</strong></td></tr>`).join(''):'<tr><td colspan="4" class="empty">Nothing in this period yet.</td></tr>')+'</tbody>';
+  if(FUND_LIST&&$('#fund-modal').classList.contains('open')) drawFundList();
+}
+
+/* ---- list popup: one week, one purpose, one person, or the "paid by" to-do ---- */
+function openFundList(type,key){ FUND_LIST={type,key}; drawFundList(); openModal('fund-modal'); }
+function closeFundList(){ FUND_LIST=null; closeModal('fund-modal'); }
+function fundPaySelect(r){ return `<select class="filter-select" data-ref="${esc(r.ref)}" onchange="setFleetPay(this.dataset.ref,this.value)"><option value="">— choose —</option>${['fund',...PEOPLE].map(p=>`<option value="${p}"${r.paidBy===p?' selected':''}>${payerLabel(p)}</option>`).join('')}</select>`; }
+function drawFundList(){
+  const {type,key}=FUND_LIST, all=fundRows(), inMonth=r=>fundMonth==='all'||monthOf(r.date)===fundMonth, per=fundMonth==='all'?'since the start':monthLabel(fundMonth);
+  let rows=[], title='', sub='', html='';
+  if(type==='week'){ const e=addDays(key,6); rows=all.filter(r=>r.date>=key&&r.date<=e&&r.src!=='trip'); title='Week '+weekLabel(key); sub='Budgets are placed by trip date, whenever they are entered.'; }
+  else if(type==='purpose'){ rows=all.filter(r=>r.pkey===key&&r.kind!=='unset'&&inMonth(r)); title=(rows[0]?rows[0].purpose:'Purpose')+' — '+per; sub=key==='trip'?'Leftover money returned is taken off the total.':''; }
+  else if(type==='person'){ rows=all.filter(r=>r.who===key&&inMonth(r)); title=key+' — '+per; sub='Money put into the fund and payments made directly.'; }
+  else { rows=all.filter(r=>r.kind==='unset'); title='Who paid?'; sub='These payments are not in the balance until you choose.'; }
+  rows.sort((a,b)=>a.date.localeCompare(b.date));
+  $('#fund-list-title').textContent=title; $('#fund-list-sub').textContent=sub;
+  const sum=f=>rows.filter(f).reduce((a,r)=>a+r.amount,0);
+  if(type==='week'){
+    const o=fundWeeks(all).find(x=>x.w===key);
+    if(o){ $('#fund-list-sum').innerHTML=`<span>Start <b>${peso(o.start)}</b></span><span>Money in <b>${peso(o.inn)}</b></span><span>Trip budgets <b>${peso(o.trip)}</b></span><span>Other from fund <b>${peso(o.other)}</b></span><span>Balance <b>${peso(o.end)}</b>${o.done?'':' so far'}</span>`;
+      const T=o.tw.list.slice().sort((a,b)=>a.start.localeCompare(b.start)), used=T.reduce((a,t)=>a+t.used,0);
+      html+=`<div class="section-title">Trips (${T.length})</div>`+(T.length?`<div class="table-wrapper" style="max-height:38vh"><table><thead><tr><th>Date</th><th>Truck / driver / area</th><th style="text-align:right">Budget</th><th style="text-align:right">Used</th><th style="text-align:right">Difference</th></tr></thead><tbody>`+T.map(t=>{
+        const d=t.budget-t.used, diff=(t.budget>0&&t.used>0)?(d<0?`<span class="neg">${peso(-d)} over</span>`:d>0?`<span class="pos">${peso(d)} left</span>`:'exact'):'—';
+        const bud=t.budget>0?peso(t.budget):t.st==='waiting'?`<span class="neg">waiting</span> <button class="btn btn-ghost btn-sm" data-ref="${esc(t.id)}" onclick="markNoBudget(this.dataset.ref,true)" title="This trip had no budget from the fund">No budget</button>`:t.st==='marked'?`<span class="muted">none</span> <button class="btn btn-ghost btn-sm" data-ref="${esc(t.id)}" onclick="markNoBudget(this.dataset.ref,false)">Undo</button>`:'<span class="muted">none needed</span>';
+        return `<tr><td>${dShort(t.start)}</td><td class="wrap">${esc([t.plate,t.driver,t.area].filter(Boolean).join(' · '))||'—'}</td><td class="num">${bud}</td><td class="num">${t.used?peso(t.used):'—'}</td><td class="num">${diff}</td></tr>`; }).join('')+`<tr class="row-total"><td colspan="2">Total</td><td class="num">${peso(o.trip)}</td><td class="num">${peso(used)}</td><td></td></tr></tbody></table></div><div class="hint">Budgets are changed in Trip Entry. “Used” is for information and does not change the balance.</div>`:'<div class="hint">No trips in this week.</div>');
+    }
+  } else if(type==='purpose') $('#fund-list-sum').innerHTML=`<span>From fund <b>${peso(sum(r=>r.kind==='out')-sum(r=>r.kind==='in'))}</b></span><span>Paid directly <b>${peso(sum(r=>r.kind==='direct'))}</b></span>`;
+  else if(type==='person') $('#fund-list-sum').innerHTML=`<span>Put into fund <b>${peso(sum(r=>r.kind==='in'))}</b></span><span>Paid directly <b>${peso(sum(r=>r.kind==='direct'))}</b></span>`;
+  else $('#fund-list-sum').innerHTML=`<span>Waiting <b>${rows.length}</b></span>`;
+  const act=r=>r.src==='move'?`<button class="btn btn-ghost btn-sm" onclick="fundEdit('move','${esc(r.ref)}')">Edit</button>`:r.src==='expense'?`<button class="btn btn-ghost btn-sm" onclick="fundEdit('expense','${esc(r.ref)}')">Edit</button>`:r.src==='fleet'?fundPaySelect(r):'<span class="muted" style="font-size:10px">Trip list</span>';
+  const amt=(r,k)=>r.kind===k?peso(r.amount):'';
+  html+=(type==='week'?'<div class="section-title">Money in and other payments</div>':'')+(rows.length?`<div class="table-wrapper" style="max-height:46vh"><table><thead><tr><th>Date</th><th>Purpose</th><th>From / paid by</th><th style="text-align:right">In</th><th style="text-align:right">Out</th><th style="text-align:right">Paid directly</th><th></th></tr></thead><tbody>`+rows.map(r=>`<tr><td>${dShort(r.date)}</td><td class="wrap"><strong>${esc(r.purpose)}</strong>${r.edited?' <span class="badge badge-type">edited</span>':''}${r.detail?`<br><span class="muted" style="font-size:11px">${esc(r.detail)}</span>`:''}</td><td>${r.kind==='unset'?'<span class="neg">Not set</span>':esc(r.who)}${r.method?`<br><span class="muted" style="font-size:10px">${esc(r.method)}</span>`:''}</td><td class="num pos">${amt(r,'in')}</td><td class="num">${amt(r,'out')}</td><td class="num muted">${r.kind==='unset'?peso(r.amount)+' ?':amt(r,'direct')}</td><td>${act(r)}</td></tr>`).join('')+'</tbody></table></div>':'<div class="hint">Nothing here yet.</div>');
+  $('#fund-list-body').innerHTML=html;
+}
+function fundEdit(kind,id){ closeFundList(); if(kind==='move') openMove(null,id); else openEntry(id); }
+function setFleetPay(ref,p){
+  if(!fundsReady) return;
+  const x={id:ref,paidBy:p,method:'',by:currentName,_u:nowISO()}, i=FUNDS.fleetPay.findIndex(y=>y.id===ref);
+  if(i<0) FUNDS.fleetPay.push(x); else FUNDS.fleetPay[i]=x;
+  saveFunds(); renderFunds();
+}
+function markNoBudget(id,none){
+  if(!fundsReady) return;
+  const x={id,none,by:currentName,_u:nowISO()}, i=FUNDS.tripMarks.findIndex(y=>y.id===id);
+  if(i<0) FUNDS.tripMarks.push(x); else FUNDS.tripMarks[i]=x;
+  saveFunds(); renderFunds();
+}
+
+/* ---- starting balance ---- */
+function openOpening(){ const o=FUNDS.opening; $('#fo-date').value=o?o.date:FUND_START; $('#fo-amount').value=o?o.amount:''; openModal('fund-open-modal'); }
+function saveOpening(){
+  const date=$('#fo-date').value, raw=$('#fo-amount').value, amount=parseFloat(raw);
+  if(!date||dUTC(date).getUTCDay()!==0){ toast('Pick a Sunday, because weeks run Sunday to Saturday','error'); return; }
+  if(raw===''||!(amount>=0)){ toast('Enter the counted cash (0 is allowed)','error'); return; }
+  const old=FUNDS.opening; if(old&&!confirm('Change the starting balance? Every week after it will be recalculated.')) return;
+  FUNDS.opening={date,amount,by:currentName,_u:nowISO(),hist:old?[...(old.hist||[]),{at:nowISO(),by:currentName,before:{date:old.date,amount:old.amount}}]:[]};
+  closeModal('fund-open-modal'); saveFunds(); renderFunds(); renderEntries(); toast('Starting balance saved');
+}
+
+/* ---- money in / other payment ---- */
+function openMove(mode,id){
+  if(!fundsReady) return;
+  const m=id?FUNDS.moves.find(x=>x.id===id):null; if(id&&!m) return;
+  editingMoveId=id||null; moveMode=m?m.kind:mode; const isIn=moveMode==='in';
+  $('#fm-title').textContent=(m?'Edit ':'')+(isIn?(m?'money in':'Money in'):(m?'payment':'Other payment'));
+  $('#fm-sub').textContent=isIn?'Cash or a transfer that goes into the EMELCO Fund.':'For things that are not a normal monthly expense, such as office construction. Not counted in OPEX.';
+  const today=todayISO(); $('#fm-date').value=m?m.date:(today<fundStart()?fundStart():today); $('#fm-amount').value=m?m.amount:''; $('#fm-note').value=m?(m.note||''):'';
+  $('#fm-who-label').textContent=isIn?'From':'Paid by';
+  $('#fm-who').innerHTML=(isIn?[...PEOPLE,LEFTOVER].map(p=>[p,p]):[['','— choose —'],...['fund',...PEOPLE].map(p=>[p,payerLabel(p)])]).map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('');
+  $('#fm-who').value=m?(isIn?m.from:m.paidBy):(isIn?'Rhoda':'');
+  const ps=FUNDS.purposes.filter(p=>p.use===(isIn?'in':'out')&&(p.active||(m&&m.purposeId===p.id)));
+  $('#fm-purpose').innerHTML=ps.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join(''); if(m) $('#fm-purpose').value=m.purposeId;
+  moveWhoChanged(m?m.method:null); $('#fm-delete').style.display=m?'inline-flex':'none';
+  openModal('fund-move-modal'); if(!m) $('#fm-amount').focus();
+}
+function fillMethods(sel,payer,keep){ const list=methodsFor(payer).slice(); if(keep&&!list.includes(keep)) list.push(keep); const prev=keep||sel.value; sel.innerHTML=list.map(x=>`<option>${esc(x)}</option>`).join(''); if(list.includes(prev)) sel.value=prev; }
+function moveWhoChanged(keep){
+  const isIn=moveMode==='in', w=$('#fm-who').value; fillMethods($('#fm-method'),isIn?'fund':w,keep);
+  $('#fm-purpose-wrap').style.display=isIn&&w===LEFTOVER?'none':'flex';
+  $('#fm-hint').textContent=isIn?'The fund balance goes up.':w==='fund'?'The fund balance goes down.':w?'Recorded only. The fund balance stays the same.':'';
+}
+function saveMove(){
+  const isIn=moveMode==='in', date=$('#fm-date').value, amount=parseFloat($('#fm-amount').value), who=$('#fm-who').value;
+  if(!date){ toast('Pick a date','error'); return; }
+  if(date<fundStart()){ toast('The fund starts on '+dShort(fundStart())+' '+fundStart().slice(0,4)+'. Pick that date or later.','error'); return; }
+  if(date>addDays(todayISO(),56)&&date>addDays(fundStart(),56)){ toast('That date is too far ahead — please check it','error'); return; }
+  if(!(amount>0)){ toast('Enter an amount above zero','error'); return; }
+  if(!who){ toast('Choose who paid','error'); return; }
+  const purposeId=isIn&&who===LEFTOVER?'':$('#fm-purpose').value; if(!purposeId&&!(isIn&&who===LEFTOVER)){ toast('Choose a purpose','error'); return; }
+  const rec={kind:moveMode,date,amount,purposeId,from:isIn?who:'',paidBy:isIn?'':who,method:$('#fm-method').value,note:$('#fm-note').value.trim()};
+  if(editingMoveId){
+    const i=FUNDS.moves.findIndex(x=>x.id===editingMoveId); if(i<0){ closeModal('fund-move-modal'); return; }
+    const old=FUNDS.moves[i], before={}; Object.keys(rec).forEach(k=>before[k]=old[k]); const changed=Object.keys(rec).some(k=>String(before[k]||'')!==String(rec[k]||''));
+    FUNDS.moves[i]=Object.assign({},old,rec,{_u:nowISO(),hist:changed?[...(old.hist||[]),{at:nowISO(),by:currentName,before}]:(old.hist||[])});
+  } else FUNDS.moves.push(Object.assign({id:uid('f'),by:currentName,createdAt:nowISO(),_u:nowISO(),hist:[]},rec));
+  closeModal('fund-move-modal'); saveFunds(); renderFunds(); toast('Saved');
+}
+function deleteMove(){
+  const m=FUNDS.moves.find(x=>x.id===editingMoveId); if(!m||!confirm('Delete this entry? It stays in the deletion log.')) return;
+  FUNDS.deletionLog.push({ref:m.id,deletedAt:nowISO(),by:currentName,kind:'fund',snapshot:m}); FUNDS.moves=FUNDS.moves.filter(x=>x.id!==m.id);
+  closeModal('fund-move-modal'); saveFunds(); renderFunds(); toast('Deleted');
+}
+
+/* ---- purposes ---- */
+function openPurposes(){ drawPurposes(); openModal('fund-purpose-modal'); }
+function drawPurposes(){
+  $('#fp-list').innerHTML=['in','out'].map(u=>`<div class="section-title">${u==='in'?'Money in':'Other payments (not in OPEX)'}</div>`+FUNDS.purposes.filter(p=>p.use===u).map(p=>`<div style="display:flex;gap:8px;margin-bottom:6px"><input class="form-input" value="${esc(p.name)}" data-id="${p.id}" onchange="renamePurpose(this.dataset.id,this.value)" style="${p.active?'':'opacity:.5'}" aria-label="Purpose name"><button class="btn btn-ghost btn-sm" onclick="togglePurpose('${p.id}')">${p.active?'Hide':'Show'}</button></div>`).join('')).join('');
+}
+function renamePurpose(id,v){ const p=FUNDS.purposes.find(x=>x.id===id); v=v.trim(); if(!p) return; if(!v){ toast('A purpose needs a name','error'); drawPurposes(); return; } p.name=v; p._u=nowISO(); saveFunds(); renderFunds(); toast('Renamed — old entries follow the new name'); }
+function togglePurpose(id){ const p=FUNDS.purposes.find(x=>x.id===id); if(!p) return; p.active=!p.active; p._u=nowISO(); saveFunds(); drawPurposes(); }
+function addPurpose(){
+  const v=$('#fp-new').value.trim(), use=$('#fp-use').value; if(!v) return;
+  if(FUNDS.purposes.some(p=>p.use===use&&p.name.toLowerCase()===v.toLowerCase())){ toast('Already there','error'); return; }
+  FUNDS.purposes.push({id:uid('p'),name:v,use,active:true,_u:nowISO()}); $('#fp-new').value=''; saveFunds(); drawPurposes();
+}
+function exportFunds(){
+  const rows=fundRows().sort((a,b)=>a.date.localeCompare(b.date)); if(!rows.length){ toast('Nothing to export','error'); return; }
+  const a=(r,k)=>r.kind===k?r.amount.toFixed(2):'';
+  const data=[['Week starting','Date','Purpose','Details','From / paid by','Method','In','Out of fund','Paid directly','Paid by not set','Trip expenses used']].concat(rows.map(r=>[weekStartOf(r.date),r.date,r.purpose,r.detail,r.who,r.method,a(r,'in'),a(r,'out'),a(r,'direct'),a(r,'unset'),r.src==='trip'?n(r.used).toFixed(2):'']));
+  const csv='\uFEFF'+data.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+  const el=document.createElement('a'); el.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})); el.download='emelco_funds_'+todayISO()+'.csv'; el.click();
 }
 </script>
 <script>
@@ -750,6 +1133,7 @@ function switchTab(t){
   $$('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));
   $$('.page').forEach(x=>x.classList.toggle('active',x.id==='page-'+t));
   document.body.classList.toggle('owner-tab', isOwner() && t!=='entries');
+  if(t==='funds'){ renderFunds(); loadTripsRevenue(); }
   if(t==='monthly'){ renderMonthly(); loadTripsRevenue(); }
   if(t==='budget') renderBudget();
   if(t==='cushion'){ renderCushion(); loadTripsRevenue(); loadBilling(); }
@@ -760,7 +1144,7 @@ function setView(v){ viewMode=v; localStorage.setItem('emelco_exp_view',v); sync
 function syncSeg(){ $$('#viewSeg button,#viewSeg2 button').forEach(b=>b.classList.toggle('on',b.dataset.v===viewMode)); }
 function renderAll(){
   syncSeg(); renderEntries();
-  if(isOwner()){ renderMonthly(); renderBudget(); renderCapital(); renderCategories(); renderCushion(); }
+  if(isOwner()){ renderMonthly(); renderBudget(); renderCapital(); renderCategories(); renderCushion(); renderFunds(); }
 }
 
 /* ============================================================
@@ -794,7 +1178,7 @@ function renderEntries(){
     <div class="stat-card"><div class="stat-label">Daily items</div><div class="stat-value">${peso(total-ownerSum)}</div><div class="stat-sub">entered by office</div></div>`;
   $('#entry-stats').innerHTML=stats;
   const tb=$('#entry-table tbody');
-  if(!list.length){ tb.innerHTML='<tr><td colspan="7" class="empty">No expenses in this view yet. Use “＋ Add expense”.</td></tr>'; return; }
+  if(!list.length){ tb.innerHTML='<tr><td colspan="8" class="empty">No expenses in this view yet. Use “＋ Add expense”.</td></tr>'; return; }
   tb.innerHTML=list.map(e=>{
     const c=catById(e.catId); const owner=c&&c.tier==='owner';
     const where=[e.place,e.plate].filter(Boolean).join(' · ');
@@ -802,6 +1186,7 @@ function renderEntries(){
       <td class="wrap">${c?`<strong>${esc(c.name)}</strong><br><span class="muted" style="font-size:10px">${esc(c.group)}</span>`:'<span class="muted">(removed item)</span>'}
         ${owner?'<span class="badge badge-owner" style="margin-left:4px">Owner</span>':''}${c&&(c.type==='yearly'||c.type==='quarterly')?`<span class="badge badge-type" style="margin-left:4px">${c.type}</span>`:''}</td>
       <td>${esc(where)||'<span class="muted">—</span>'}</td><td class="num">${peso(e.amount)}</td>
+      <td>${e.paidBy?esc(payerLabel(e.paidBy))+(e.payMethod?`<br><span class="muted" style="font-size:10px">${esc(e.payMethod)}</span>`:''):(e.date>=fundStart()?'<span class="neg">Not set</span>':'<span class="muted">—</span>')}</td>
       <td class="wrap">${esc(e.remark)}${e.hist&&e.hist.length?' <span class="badge badge-type" title="Edited — earlier values are kept">edited</span>':''}</td>
       <td class="muted">${esc(e.by)}</td><td><button class="btn btn-ghost btn-sm" onclick="openEntry('${e.id}')">Edit</button></td></tr>`;
   }).join('');
@@ -825,12 +1210,18 @@ function openEntry(id){
   $('#e-cat').value=e?e.catId:'';
   $('#e-remark').value=e?(e.remark||''):'';
   $('#e-plate').value=e?(e.plate||''):'';
+  $('#e-paidby').innerHTML=['','fund',...PEOPLE].map(p=>`<option value="${p}">${p?payerLabel(p):'— choose —'}</option>`).join('');
+  $('#e-paidby').value=e?(e.paidBy||''):''; fillMethods($('#e-method'),$('#e-paidby').value,e?e.payMethod:null); entryPaidReq();
   entryCatChanged(true);
   if(e && e.place) $('#e-place').value=e.place;
   openModal('entry-modal'); if(!e) $('#e-amount').focus();
 }
+// "Paid by" is required from the fund's start date on; older expenses can stay without it
+function entryPaidReq(){ $('#e-paid-req').style.display=$('#e-date').value>=fundStart()?'inline':'none'; }
 function entryCatChanged(keep){
   const c=catById($('#e-cat').value);
+  // same item as before: suggest who paid it last time
+  if(c && !keep && !editingEntryId){ const last=STATE.entries.filter(x=>x.catId===c.id&&x.paidBy).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]; $('#e-paidby').value=last?last.paidBy:''; fillMethods($('#e-method'),last?last.paidBy:'',last?last.payMethod:null); }
   $('#e-place-wrap').style.display=(!c||c.tag==='place')?'flex':'none';
   $('#e-plate-wrap').style.display=(c&&c.tag==='plate')?'flex':'none';
   $('#e-remark-req').style.display=(c&&c.other)?'inline':'none';
@@ -853,10 +1244,12 @@ function saveEntry(){
     if(FLEET.loaded && !FLEET.plates.some(p=>p.plate.toUpperCase()===plate) && !confirm(`Plate ${plate} is not in the Fleet registry. Save anyway?`)) return;
   }
   const place=c.tag==='place'?$('#e-place').value:'';
-  const rec={ date, amount, catId, place, plate:c.tag==='plate'?plate:'', remark };
+  const paidBy=$('#e-paidby').value, payMethod=paidBy?$('#e-method').value:'';
+  if(!paidBy && date>=fundStart()){ toast('Choose who paid: EMELCO Fund, or a person','error'); return; }
+  const rec={ date, amount, catId, place, plate:c.tag==='plate'?plate:'', remark, paidBy, payMethod };
   if(editingEntryId){
     const idx=STATE.entries.findIndex(x=>x.id===editingEntryId); const old=STATE.entries[idx];
-    const before={date:old.date,amount:old.amount,catId:old.catId,place:old.place,plate:old.plate,remark:old.remark};
+    const before={date:old.date,amount:old.amount,catId:old.catId,place:old.place,plate:old.plate,remark:old.remark,paidBy:old.paidBy||'',payMethod:old.payMethod||''};
     const changed=Object.keys(before).some(k=>String(before[k]||'')!==String(rec[k]||''));
     STATE.entries[idx]=Object.assign({},old,rec,{ _u:nowISO(), hist: changed?[...(old.hist||[]),{at:nowISO(),by:currentName,before}]:(old.hist||[]) });
   } else {
@@ -873,8 +1266,8 @@ function deleteEntry(){
   closeModal('entry-modal'); saveExp(); renderAll(); toast('Deleted');
 }
 function exportCSV(){
-  const rows=[['Date','Group','Item','Place','Plate','Amount','Remark','By']];
-  STATE.entries.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).forEach(e=>{ const c=catById(e.catId); rows.push([e.date,c?c.group:'',c?c.name:'',e.place||'',e.plate||'',n(e.amount),e.remark||'',e.by||'']); });
+  const rows=[['Date','Group','Item','Place','Plate','Amount','Remark','By','Paid by','Method']];
+  STATE.entries.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).forEach(e=>{ const c=catById(e.catId); rows.push([e.date,c?c.group:'',c?c.name:'',e.place||'',e.plate||'',n(e.amount),e.remark||'',e.by||'',e.paidBy?payerLabel(e.paidBy):'',e.payMethod||'']); });
   const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='emelco_expenses_'+todayISO()+'.csv'; a.click();
 }
