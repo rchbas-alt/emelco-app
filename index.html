@@ -639,7 +639,7 @@ body.role-operations .fin-only{display:none!important}
     <h3 style="margin-top:24px">💰 Payroll &amp; Ledger Basics</h3>
     <div class="guide-steps">
       <div class="guide-step"><div class="step-num">1</div><div class="step-content"><div class="step-title">Weekly slips</div><div class="step-desc">On the Payroll tab, pick the week and the staff member — trip pay for that week loads automatically. Enter deductions, review the balance preview, then <strong>Finalize</strong>. Finalizing posts the deductions to the Ledger.</div></div></div>
-      <div class="guide-step"><div class="step-num">2</div><div class="step-content"><div class="step-title">Fixing a finalized slip</div><div class="step-desc">Re-open and re-finalize the slip. The system safely reverses the earlier ledger postings before applying the corrected ones — balances stay accurate, no double-deductions.</div></div></div>
+      <div class="guide-step"><div class="step-num">2</div><div class="step-content"><div class="step-title">Fixing a finalized slip</div><div class="step-desc">Re-open and re-finalize the slip. The app first gets the latest data, asks for a reason and your name, then reverses the earlier ledger postings and applies the corrected ones. It stops if the slip or balance changed on another computer, if a CA deduction is more than the CA balance, or if Bond would go below zero. Ledger entries and edits also need a reason and name.</div></div></div>
       <div class="guide-step"><div class="step-num">3</div><div class="step-content"><div class="step-title">Ledger balances — what they mean</div><div class="step-desc"><strong>CA</strong> = cash the staff member still owes (goes up when cash is given, down when deducted from pay). <strong>Bond</strong> = the staff member's savings held for year-end (goes up with deductions, down when returned/paid out). <strong>Phone</strong> = remaining installment per device.</div></div></div>
       <div class="guide-step"><div class="step-num">4</div><div class="step-content"><div class="step-title">Correcting a ledger entry (✎)</div><div class="step-desc">In a staff member's ledger detail, click the ✎ icon on any CA or Bond entry to fix its amount, date, or remark. The balance adjusts automatically. <strong>Every edit is permanently recorded</strong> — who made it, when, from which device, and the before/after values — so use it for genuine corrections and add a short reason when you can. Entries that were edited show a small ✎ mark.</div></div></div>
       <div class="guide-step"><div class="step-num">5</div><div class="step-content"><div class="step-title">Phone installment corrections</div><div class="step-desc">Phone deduction entries can't be edited directly because they're tied to pay slips — correct them by re-finalizing the slip they came from.</div></div></div>
@@ -961,7 +961,8 @@ body.role-operations .fin-only{display:none!important}
       <div><label style="font-size:10px;color:var(--text2)">Amount</label><input type="number" class="form-input" id="txn-edit-amount" min="0" step="0.01" style="font-size:12px"></div>
       <div style="grid-column:span 2"><label style="font-size:10px;color:var(--text2)">Direction</label><select class="form-select" id="txn-edit-dir" style="font-size:12px"></select></div>
       <div style="grid-column:span 2"><label style="font-size:10px;color:var(--text2)">Remark</label><input type="text" class="form-input" id="txn-edit-remark" style="font-size:12px"></div>
-      <div style="grid-column:span 2"><label style="font-size:10px;color:var(--text2)">Reason for edit (optional, kept in audit trail)</label><input type="text" class="form-input" id="txn-edit-reason" placeholder="e.g. wrong amount encoded" style="font-size:12px"></div>
+      <div style="grid-column:span 2"><label style="font-size:10px;color:var(--text2)">Reason for edit (required, shown under the entry)</label><input type="text" class="form-input" id="txn-edit-reason" placeholder="e.g. wrong amount encoded" style="font-size:12px"></div>
+      <div style="grid-column:span 2"><label style="font-size:10px;color:var(--text2)">Your name (required)</label><input type="text" class="form-input" id="txn-edit-who" style="font-size:12px"></div>
     </div>
     <div id="txn-edit-preview" style="margin-top:10px;font-size:11px;color:var(--text2)"></div>
     <button class="btn btn-primary" style="width:100%;margin-top:12px" onclick="saveEditTxn()">Save Changes</button>
@@ -1434,7 +1435,7 @@ let currentPage=1;
 const PAGE_SIZE=50;
 
 // ===== APP VERSION =====
-const APP_VERSION = '202612271215'; // Cutoff: newest suggestions first, and a warning when the cutoff does not match the trip date. Previous: 202612221400 // Salaried 13th month: paid leave counts, per-person basis (From slips ÷ 12 / Full month / Typed amount). Previous: 202612211330 // // A person with two Staff records is counted once (CA & Bond report, slip list). Previous: New 13th slip format for everyone in Staff (draft until finalized); one combined slip for position changes; CA as of payment date. Previous: Bond return has its own slip, window and date (live CA until finalized); 13th Month slip shows the 13th month only. Previous: 13th Month + Bond printed slips from the saved figures (trips, CA before/after, monthly Bond). Previous: 13th Month slip: 'amount actually paid' + rounding line, and paste-list of what was already paid. Previous: 202612191900 // Separate 13th Month payslip (own slip per person; weekly/office slips no longer carry the year-end payout; stale-screen guard). Previous: 202612191820 // Hotfix: payslips no longer auto-fill the 13th month when opened (Fill button only). Previous: 202612191450 // 13th Month: unfinalized payslip auto-refreshes the Ready snapshot when the figure moved since Apply (was refilling the old amount). Previous: 202612191235 // 13th Month: combined line for people in both the trip-paid and salaried tables (e.g. trips then yard supervisor). Previous: 13th Month: per-person solo adjustment box (blank = default 600). Previous: 13th Month: solo adjustment (default 600 per solo trip, editable) taken off driver pay before ÷ 12; new Solo adj. column. Previous: Solo trip entry: tick on the trip form splits Driver Pay into driver part + helper-work part (Driver Pay stays the total); solo flag + helper-work total on payslips (screen, print, bulk). Previous: 13th Month: now actual trip pay ÷ 12 (fixed-rate kept as grey reference), new Solo trips column. Previous: New Summary: where the money is (paid/waiting/overdue/not billed), real profit after all costs (higher of real vs 25%), what is not included, cut-offs folded by month. Also: Year-rollover safety: dates use Philippine local time (not UTC, which was 8h behind before 8am); a save clash now merges both people's changes instead of losing one. Previous: '202612121340' Year-end settlement: 13th month, Bond (+return %) and bonus against CA; Apply to payslip
+const APP_VERSION = '202612271453'; // CA & Bond safety: latest data before Finalize, no over-deduction or negative Bond, reason + name on re-finalize, edits and hand entries. Previous: 202612271215 // Cutoff: newest suggestions first, and a warning when the cutoff does not match the trip date. Previous: 202612221400 // Salaried 13th month: paid leave counts, per-person basis (From slips ÷ 12 / Full month / Typed amount). Previous: 202612211330 // // A person with two Staff records is counted once (CA & Bond report, slip list). Previous: New 13th slip format for everyone in Staff (draft until finalized); one combined slip for position changes; CA as of payment date. Previous: Bond return has its own slip, window and date (live CA until finalized); 13th Month slip shows the 13th month only. Previous: 13th Month + Bond printed slips from the saved figures (trips, CA before/after, monthly Bond). Previous: 13th Month slip: 'amount actually paid' + rounding line, and paste-list of what was already paid. Previous: 202612191900 // Separate 13th Month payslip (own slip per person; weekly/office slips no longer carry the year-end payout; stale-screen guard). Previous: 202612191820 // Hotfix: payslips no longer auto-fill the 13th month when opened (Fill button only). Previous: 202612191450 // 13th Month: unfinalized payslip auto-refreshes the Ready snapshot when the figure moved since Apply (was refilling the old amount). Previous: 202612191235 // 13th Month: combined line for people in both the trip-paid and salaried tables (e.g. trips then yard supervisor). Previous: 13th Month: per-person solo adjustment box (blank = default 600). Previous: 13th Month: solo adjustment (default 600 per solo trip, editable) taken off driver pay before ÷ 12; new Solo adj. column. Previous: Solo trip entry: tick on the trip form splits Driver Pay into driver part + helper-work part (Driver Pay stays the total); solo flag + helper-work total on payslips (screen, print, bulk). Previous: 13th Month: now actual trip pay ÷ 12 (fixed-rate kept as grey reference), new Solo trips column. Previous: New Summary: where the money is (paid/waiting/overdue/not billed), real profit after all costs (higher of real vs 25%), what is not included, cut-offs folded by month. Also: Year-rollover safety: dates use Philippine local time (not UTC, which was 8h behind before 8am); a save clash now merges both people's changes instead of losing one. Previous: '202612121340' Year-end settlement: 13th month, Bond (+return %) and bonus against CA; Apply to payslip
 // prev: '202612111930'; Trip form availability: plate/driver/helper lists grouped 🟢 available / 🟠 already on a trip that day / 🔴 under repair, with a warning box (never blocks save). Previous: + version-gate fix (currentName was undefined, so the block screen and green Publish button never appeared). + MR/CV group counters saved in the data file (survive archiving). Year rollover prep: continuous week numbers (2027 Wk1 = week 54, shown as '2027 Wk 1'), Year filter on trips, year-grouped payroll week pickers, 13th Month year selector + year-scoped rates/bonus/paid, per-year payroll history totals; neutral titles.
 // prev: '202611142240'; // 13th Month: Paid column + Paid/Still-to-pay cards + CSV download; new Owner-only CA & Bond report tab with critical flags. Earlier: 13th Month: per-person driver/helper rate overrides (blank = default). Earlier: 13th Month & Bonus Report tab (Owner): trip-rate-based 13th month for drivers/helpers + standard-pay-based for office/admin/tech, per-person discretionary bonus, total cost view, print; Staff tab 13th month column. Previous: Payment status dots (matches billing.html's own period logic), fully-paid periods collapse into a summary row (Collapse/Expand all, chevron toggle), dupe UI simplified (EXACT/SIMILAR now small badges, no banner), per-BU client badge colors
 // prev: '202609172000'; // Added DR # and Trip Ticket as toggleable columns (off by default, on in Billing check/Operations presets); DR # added to search (trip ticket was already searchable)
@@ -1617,14 +1618,13 @@ function adoptPayrollContent(content){
 }
 
 async function pullPayrollFromCloud(){
-  if(isPayrollSyncing) return;
+  if(isPayrollSyncing) return false;
   try{
     const metaRes=await fetch(GH_PAYROLL_API+'?t='+Date.now(),{ headers:{ 'X-Proxy-Auth': PROXY_SECRET, Accept:'application/vnd.github.v3+json' } });
-    if(metaRes.status===404){ return; } // no payroll file yet — first save will create it
+    if(metaRes.status===404){ return true; } // no payroll file yet — first save will create it
     if(!metaRes.ok) throw new Error('Payroll meta status '+metaRes.status);
     const meta=await metaRes.json();
-    if(meta.sha===ghPayrollSha) return; // unchanged
-    ghPayrollSha=meta.sha;
+    if(meta.sha===ghPayrollSha) return true; // unchanged
     let text;
     if(meta.content && meta.encoding==='base64'){ text=safeAtobUtf8(meta.content); }
     else{
@@ -1633,9 +1633,11 @@ async function pullPayrollFromCloud(){
       text=safeAtobUtf8((await blobRes.json()).content);
     }
     adoptPayrollContent(JSON.parse(text));
+    ghPayrollSha=meta.sha;
     if(document.getElementById('page-payroll')?.classList.contains('active')){ renderPayroll(); renderPayrollTrend(); }
     if(document.getElementById('page-ledger')?.classList.contains('active')){ renderLedgerSummary(); }
-  }catch(e){ console.warn('Payroll pull failed:',e); }
+    return true;
+  }catch(e){ console.warn('Payroll pull failed:',e); return false; }
 }
 
 async function savePayrollToCloud(retrying){
@@ -6230,6 +6232,7 @@ function renderPaySlip(){
 
   const finalizedNote=document.getElementById('slip-finalized-note');
   finalizedNote.textContent = saved.finalizedAt ? ('Last finalized: '+new Date(saved.finalizedAt).toLocaleString()) : 'Not yet finalized for this week.';
+  slipSnap=moneySnap(name, saved);
 }
 
 function updateSlipTotals(){
@@ -6277,6 +6280,73 @@ function updateSlipTotals(){
   if(phoneAfter){ const v=Math.max(0,ldgPhone-phone); phoneAfter.textContent='₱'+fmt(v); }
 }
 
+// ===== MONEY SAFETY (CA & Bond): latest data first, no over-deduction, reason + name =====
+let moneyBusy=false, txnMeta=null, slipSnap='', officeSnap='';
+async function moneyFresh(){
+  for(let i=0;i<40&&isPayrollSyncing;i++) await new Promise(r=>setTimeout(r,250));
+  const ok=await Promise.race([pullPayrollFromCloud(), new Promise(r=>setTimeout(()=>r(false),20000))]);
+  if(ok!==true){ alert('Could not get the latest data. Check the internet and try again.\n\nNothing was saved.'); return false; }
+  return true;
+}
+// One money action at a time (stops double-clicks while the latest data is loading)
+async function moneyRun(fn){
+  if(moneyBusy){ toast('Please wait — still saving','error'); return; }
+  moneyBusy=true;
+  try{ await fn(); }
+  catch(e){ console.error(e); alert('Something went wrong: '+e.message+'\n\nPlease reload the app and check the Ledger before trying again.'); }
+  finally{ moneyBusy=false; txnMeta=null; }
+}
+function moneyStop(msg){ alert(msg+'\n\nNothing was saved.'); }
+// What the slip screen was showing: previous finalize time and the person's balances
+function moneySnap(name,prior){
+  const l=ledgerData[name]||{};
+  return JSON.stringify([(prior&&prior.finalizedAt)||'', Math.round(n(l.ca)*100), Math.round(n(l.bond)*100), (l.phone||[]).map(p=>[p.id,Math.round(n(p.balance)*100)])]);
+}
+// A slip finalize (or re-finalize) may not over-deduct CA or push Bond below zero
+function moneyLimit(l,prior,caDed,bondAdd,priorCaDed){
+  const was=!!(prior&&prior.finalizedAt);
+  const ca=n(l.ca)+(was?n(priorCaDed)+n(prior.ca13)+n(prior.bondToCa)+n(prior.caBonus):0);
+  if(caDed>0 && caDed>ca+0.005) return 'CA deduction ₱'+fmt(caDed)+' is more than the CA balance (₱'+fmt(Math.max(0,ca))+').';
+  const bond=n(l.bond)+(was?n(prior.bondSaved)-n(prior.bond):0)+bondAdd;
+  if(bond<-0.005 && bond<n(l.bond)-0.005) return 'Bond would go below zero. The Bond from the previous slip was already returned or used (balance now ₱'+fmt(n(l.bond))+').';
+  return '';
+}
+// Asks for a comment and a name. Resolves to {who,reason}, or null if cancelled.
+function askReason(title,detail,preset){
+  return new Promise(resolve=>{
+    const names=staff.filter(x=>x.status!=='Resigned'&&!/DRIVER|HELPER/i.test(x.position||'')).map(x=>x.name);
+    const o=document.createElement('div');
+    o.className='modal-overlay open'; o.id='reason-modal'; o.style.zIndex=9000;
+    o.innerHTML=`<div class="modal" style="max-width:420px">
+      <div class="modal-header"><div><div class="modal-title">${dirEsc(title)}</div><div class="modal-subtitle">${dirEsc(detail||'')}</div></div></div>
+      <div class="modal-body">
+        <label style="font-size:11px;color:var(--text2)">Reason / comment (required)</label>
+        <input type="text" class="form-input" id="reason-text" placeholder="e.g. voucher no., who approved, what was wrong">
+        <label style="font-size:11px;color:var(--text2);display:block;margin-top:8px">Your name (required)</label>
+        <input type="text" class="form-input" id="reason-who" list="reason-names">
+        <datalist id="reason-names">${names.map(x=>`<option value="${dirEsc(x)}">`).join('')}</datalist>
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <button class="btn btn-ghost" style="flex:1" id="reason-no">Cancel</button>
+          <button class="btn btn-primary" style="flex:1" id="reason-ok">Save</button>
+        </div>
+      </div></div>`;
+    document.body.appendChild(o);
+    const t=o.querySelector('#reason-text'), w=o.querySelector('#reason-who');
+    t.value=preset||''; w.value=currentName||'';
+    const done=v=>{ o.remove(); resolve(v); };
+    o.querySelector('#reason-no').onclick=()=>done(null);
+    o.querySelector('#reason-ok').onclick=()=>{
+      const reason=t.value.trim(), who=w.value.trim();
+      if(reason.length<3){ toast('Please type a reason','error'); t.focus(); return; }
+      if(!who){ toast('Please type your name','error'); w.focus(); return; }
+      done({reason,who});
+    };
+    t.focus();
+  });
+}
+// Keeps who re-finalized a slip and why, including earlier corrections
+function refinLog(prior,meta){ return [...((prior&&prior.refinLog)||[]), ...(meta?[{at:new Date().toISOString(),who:meta.who,reason:meta.reason}]:[])]; }
+
 function collectSlipData(){
   const g=id=>document.getElementById(id)?.value||'';
   return {
@@ -6296,17 +6366,35 @@ function collectSlipData(){
   };
 }
 
-function finalizePaySlip(){
+function finalizePaySlip(){ return moneyRun(finalizePaySlipRun); }
+async function finalizePaySlipRun(){
   if(!currentSlipWeek||!currentSlipName) return;
-  const data=collectSlipData();
-  if(n(data.thirteenthMonth)>0||n(data.ca13)>0||n(data.bondToCa)>0||n(data.caBonus)>0){ toast('13th month, CA from 13th month and Bond-to-CA are now paid on the separate 13th Month slip (13th Month tab → 🧾 Pay slip)','error'); return; }
-  if(data.otherPay>0 && !data.otherPayRemark){ toast('Please add a remark for Other Pay before finalizing','error'); return; }
-  if(data.otherDeduction>0 && !data.otherDeductionRemark){ toast('Please add a remark for Other Deduction before finalizing','error'); return; }
-  const key=slipKey(currentSlipWeek,currentSlipName);
-  loadLedger();
-  const over=tmSlipOver(data,data.caRequest,getLedger(currentSlipName),payrollSlips[key],(payrollSlips[key]||{}).caRequest);
-  if(over){ toast(over,'error'); return; }
-  { const p=payrollSlips[key]; tmSlipBond(data, n(getLedger(currentSlipName).bond)+(p&&p.finalizedAt?n(p.bondSaved)-n(p.bond):0)); }
+  const week=currentSlipWeek, name=currentSlipName, key=slipKey(week,name);
+  // Latest data, then every check against it
+  const check=async()=>{
+    if(!await moneyFresh()) return null;
+    if(currentSlipWeek!==week||currentSlipName!==name) return null;
+    const data=collectSlipData();
+    if(n(data.thirteenthMonth)>0||n(data.ca13)>0||n(data.bondToCa)>0||n(data.caBonus)>0){ toast('13th month, CA from 13th month and Bond-to-CA are now paid on the separate 13th Month slip (13th Month tab → 🧾 Pay slip)','error'); return null; }
+    if(data.otherPay>0 && !data.otherPayRemark){ toast('Please add a remark for Other Pay before finalizing','error'); return null; }
+    if(data.otherDeduction>0 && !data.otherDeductionRemark){ toast('Please add a remark for Other Deduction before finalizing','error'); return null; }
+    loadPayrollSlips(); loadLedger();
+    const prior=payrollSlips[key];
+    if(moneySnap(name,prior)!==slipSnap){ moneyStop('This slip or the CA/Bond balance of '+name+' was changed (maybe on another computer) after you opened it.\n\nClose the slip, open it again and check the figures.'); return null; }
+    const over=moneyLimit(getLedger(name),prior,data.caRequest,data.bond,(prior||{}).caRequest);
+    if(over){ moneyStop(over); return null; }
+    return {data,prior};
+  };
+  let c=await check(); if(!c) return;
+  let meta=null;
+  if(c.prior&&c.prior.finalizedAt){
+    meta=await askReason('Re-finalize pay slip', name+' · Week '+week); if(!meta) return;
+    c=await check(); if(!c) return;
+  }
+  const data=c.data;
+  if(c.prior) data.refinLog=refinLog(c.prior,meta);
+  txnMeta=meta;
+  { const p=c.prior; tmSlipBond(data, n(getLedger(name).bond)+(p&&p.finalizedAt?n(p.bondSaved)-n(p.bond):0)); }
   data.finalizedAt=new Date().toISOString();
   data.weekNum=currentSlipWeek;
   data.name=currentSlipName;
@@ -6344,7 +6432,7 @@ function finalizePaySlip(){
       addTxn(currentSlipName,'ca','reversal',n(prior.caRequest),revLabel);
     }
     if(n(prior.bond)>0){
-      ldg.bond=Math.max(0,ldg.bond-n(prior.bond));
+      ldg.bond=tmC(ldg.bond-n(prior.bond)); // no floor: the new figure is added back below
       addTxn(currentSlipName,'bond','reversal',-n(prior.bond),revLabel);
     }
     if(n(prior.phone)>0){
@@ -7381,8 +7469,10 @@ function th13Render(){
   document.getElementById('th13-body-x').innerHTML=h;
   document.getElementById('th13-note').textContent=saved.finalizedAt?('Correcting — last finalized: '+new Date(saved.finalizedAt).toLocaleString()):'DRAFT — not yet finalized.';
 }
-function th13Finalize(){
+function th13Finalize(){ return moneyRun(th13FinalizeRun); }
+async function th13FinalizeRun(){
   if(!tmAccess()||!th13Cur) return;
+  if(!await moneyFresh()||!th13Cur) return;
   const cur=th13Cur, r=th13Row(cur.bkey); if(!r) return;
   loadPayrollSlips(); loadLedger();
   const prior=payrollSlips[cur.key];
@@ -7396,6 +7486,12 @@ function th13Finalize(){
   if(c.pd!=null && Math.abs(c.rd)>200){ toast('The amount paid differs from the calculated take-home by ₱'+fmt(Math.abs(c.rd))+' — check the CA balance in the Ledger and the figures on the 13th Month tab first','error'); return; }
   const P=v=>'₱'+fmt(v);
   if(!confirm('Finalize the 13th Month slip for '+r.name+'?\n\nNet pay '+P(c.net)+(c.pd!=null&&Math.abs(c.rd)>0.004?' (calculated '+P(c.take)+', rounding '+P(c.rd)+')':'')+'\nCA: '+P(c.caBefore)+' → '+P(c.caAfter)+'\nBond to return separately: '+P(c.bondReturn)+(c.was?'\n\n(The previous finalized slip is reversed first.)':''))) return;
+  let meta=null;
+  if(c.was){ meta=await askReason('Re-finalize 13th Month slip', r.name); if(!meta) return; }
+  if(!await moneyFresh()||th13Cur!==cur) return;
+  loadPayrollSlips(); loadLedger();
+  if((((payrollSlips[cur.key]||{}).finalizedAt)||'')!==cur.openedAt || th13Sig(th13Calc(r,cur.key))!==cur.sig){ moneyStop('The figures changed (maybe on another computer). Close the slip and open it again.'); return; }
+  txnMeta=meta;
   const ldg=getLedger(r.name), yr=TM_YEAR;
   if(prior&&prior.finalizedAt){
     const rev='13th month '+yr+' re-finalize — reversing previous slip';
@@ -7414,7 +7510,7 @@ function th13Finalize(){
   payrollSlips[cur.key]={kind:'th13', bkey:cur.bkey, year:yr, name:r.name, staffId:s.staffId||'', position:s.position||'', duty:s.duty||'',
     thirteenthMonth:c.t13, bonus:c.bonus, netPaid:c.net, rounding:c.rd, ca13:c.c13, bondToCa:c.bondUse, caBonus:c.cbn, bondPct:c.rate, bondSaved:c.used, bondGain:c.gain, bondReturn:c.bondReturn,
     caBefore:c.caBefore, caAfter:c.caAfter, th13Note:th13Note(r), ...th13PayInfo(r), remarks:((document.getElementById('th13-remarks')||{}).value||'').trim(),
-    payDate:c.pdate, finalizedAt:fin, by:currentName||currentRole||'', dev:getDeviceName()};
+    payDate:c.pdate, finalizedAt:fin, by:currentName||currentRole||'', dev:getDeviceName(), refinLog:refinLog(prior,meta)};
   savePayrollSlips(); touchLedger(r.name); saveLedger();
   cur.openedAt=fin; cur.sig=th13Sig(th13Calc(r,cur.key)); cur.edit=false;
   toast('13th Month slip finalized and saved ✓','success');
@@ -7595,8 +7691,10 @@ function ybRender(){
       <div class="form-group" style="flex:1"><label class="form-label">Remarks</label><input type="text" class="form-input" value="${dirEsc(ybCur.remarks)}" placeholder="Optional" onchange="ybSet('remarks',this.value)"></div>
     </div>`+ybSlipHTML(ybData(c));
 }
-function ybFinalize(){
+function ybFinalize(){ return moneyRun(ybFinalizeRun); }
+async function ybFinalizeRun(){
   if(!tmAccess()||!ybCur) return;
+  if(!await moneyFresh()||!ybCur) return;
   if(ybSaved()){ toast('This Bond slip is already finalized','error'); ybRender(); return; }
   const c=ybCalc();
   if(ybSig(c)!==ybCur.sig){ toast('Bond or CA changed since you opened this — check the figures again','error'); ybCur.sig=ybSig(c); ybRender(); return; }
@@ -7604,6 +7702,9 @@ function ybFinalize(){
   if(c.ded>c.caBefore+0.005){ toast('CA deduction is more than the CA balance (₱'+fmt(c.caBefore)+')','error'); return; }
   if(c.ded>c.gross+0.005){ toast('CA deduction is more than the Bond with return','error'); return; }
   if(!confirm('Finalize the Bond slip for '+ybCur.name+'?\n\nNet Bond pay ₱'+fmt(c.net)+'\nCA: ₱'+fmt(c.caBefore)+' → ₱'+fmt(c.caAfter)+'\nBond balance becomes zero.\n\nThis cannot be undone here.')) return;
+  { const was=ybCur; if(!await moneyFresh()||ybCur!==was) return;
+    if(ybSaved()||ybSig(ybCalc())!==ybCur.sig){ moneyStop('Bond or CA changed (maybe on another computer). Check the figures again.'); ybRender(); return; }
+    loadLedger(); }
   const name=ybCur.name, l=getLedger(name), yr=TM_YEAR;
   if(c.ded>0){ l.ca=tmC(l.ca-c.ded); addTxn(name,'ca','deducted',-c.ded,'Bond return '+yr+' — CA taken from Bond [13th]'); }
   addTxn(name,'bond','payout',-c.total,'Year-end Bond returned ₱'+fmt(c.gross)+' (saved ₱'+fmt(c.total)+' + '+c.pct+'%)');
@@ -7878,6 +7979,7 @@ let currentOfficeStaffId=null, currentOfficeStart=null, currentOfficeEnd=null;
 function openOfficeSlipFor(staffId,start,end){
   if(!staffId||!start||!end) return;
   currentOfficeStaffId=staffId; currentOfficeStart=start; currentOfficeEnd=end;
+  loadOfficeSlips(); // latest saved slips, not an older in-memory copy
   const s=staff.find(x=>x.id===staffId);
   document.getElementById('office-slip-modal-title').textContent='Pay Slip — '+(s?s.name:'');
   document.getElementById('office-slip-modal-subtitle').textContent=fmtDate(start)+' – '+fmtDate(end);
@@ -8004,6 +8106,7 @@ function renderOfficeSlip(){
   tmFillSlip('os',true);
   const note=document.getElementById('office-slip-finalized-note');
   note.textContent = saved.finalizedAt ? ('Last finalized: '+new Date(saved.finalizedAt).toLocaleString()) : 'Not yet finalized for this period.';
+  { const x=staff.find(y=>y.id===currentOfficeStaffId); if(x){ loadLedger(); officeSnap=moneySnap(x.name, officeSlips[officeSlipKey(x.staffId||currentOfficeStaffId,currentOfficeStart,currentOfficeEnd)]); } }
 }
 
 function updateOfficeSlipTotals(){
@@ -8066,18 +8169,37 @@ function collectOfficeSlipData(){
   };
 }
 
-function finalizeOfficeSlip(){
+function finalizeOfficeSlip(){ return moneyRun(finalizeOfficeSlipRun); }
+async function finalizeOfficeSlipRun(){
   if(!currentOfficeStaffId) return;
-  const data=collectOfficeSlipData();
-  if(n(data.thirteenthMonth)>0||n(data.ca13)>0||n(data.bondToCa)>0||n(data.caBonus)>0){ toast('13th month, CA from 13th month and Bond-to-CA are now paid on the separate 13th Month slip (13th Month tab → 🧾 Pay slip)','error'); return; }
-  if(data.otherPay>0 && !data.otherPayRemark){ toast('Please add a remark for Other Pay before finalizing','error'); return; }
-  if(data.otherDeduction>0 && !data.otherDeductionRemark){ toast('Please add a remark for Other Deduction before finalizing','error'); return; }
-  const s=staff.find(x=>x.id===currentOfficeStaffId);
-  const key=officeSlipKey(s.staffId||currentOfficeStaffId, currentOfficeStart, currentOfficeEnd);
-  loadLedger();
-  const over=tmSlipOver(data,data.cashAdvance,getLedger(s.name),officeSlips[key],(officeSlips[key]||{}).cashAdvance);
-  if(over){ toast(over,'error'); return; }
-  { const p=officeSlips[key]; tmSlipBond(data, n(getLedger(s.name).bond)+(p&&p.finalizedAt?n(p.bondSaved)-n(p.bond):0)); }
+  const sid=currentOfficeStaffId, start=currentOfficeStart, end=currentOfficeEnd;
+  let s=null, key='';
+  const check=async()=>{
+    if(!await moneyFresh()) return null;
+    if(currentOfficeStaffId!==sid||currentOfficeStart!==start||currentOfficeEnd!==end) return null;
+    const data=collectOfficeSlipData();
+    if(n(data.thirteenthMonth)>0||n(data.ca13)>0||n(data.bondToCa)>0||n(data.caBonus)>0){ toast('13th month, CA from 13th month and Bond-to-CA are now paid on the separate 13th Month slip (13th Month tab → 🧾 Pay slip)','error'); return null; }
+    if(data.otherPay>0 && !data.otherPayRemark){ toast('Please add a remark for Other Pay before finalizing','error'); return null; }
+    if(data.otherDeduction>0 && !data.otherDeductionRemark){ toast('Please add a remark for Other Deduction before finalizing','error'); return null; }
+    s=staff.find(x=>x.id===sid);
+    key=officeSlipKey(s.staffId||sid, start, end);
+    loadOfficeSlips(); loadLedger();
+    const prior=officeSlips[key];
+    if(moneySnap(s.name,prior)!==officeSnap){ moneyStop('This slip or the CA/Bond balance of '+s.name+' was changed (maybe on another computer) after you opened it.\n\nClose the slip, open it again and check the figures.'); return null; }
+    const over=moneyLimit(getLedger(s.name),prior,data.cashAdvance,data.bond,(prior||{}).cashAdvance);
+    if(over){ moneyStop(over); return null; }
+    return {data,prior};
+  };
+  let c=await check(); if(!c) return;
+  let meta=null;
+  if(c.prior&&c.prior.finalizedAt){
+    meta=await askReason('Re-finalize office pay slip', s.name+' · '+fmtDate(start)+' – '+fmtDate(end)); if(!meta) return;
+    c=await check(); if(!c) return;
+  }
+  const data=c.data;
+  if(c.prior) data.refinLog=refinLog(c.prior,meta);
+  txnMeta=meta;
+  { const p=c.prior; tmSlipBond(data, n(getLedger(s.name).bond)+(p&&p.finalizedAt?n(p.bondSaved)-n(p.bond):0)); }
   data.finalizedAt=new Date().toISOString();
   data.staffId=s?s.staffId:''; data.name=s?s.name:'';
   data.periodStart=currentOfficeStart; data.periodEnd=currentOfficeEnd;
@@ -8106,7 +8228,7 @@ function finalizeOfficeSlip(){
       addTxn(data.name,'ca','reversal',n(prior.cashAdvance),revLabel);
     }
     if(n(prior.bond)>0){
-      ldg.bond=Math.max(0,ldg.bond-n(prior.bond));
+      ldg.bond=tmC(ldg.bond-n(prior.bond)); // no floor: the new figure is added back below
       addTxn(data.name,'bond','reversal',-n(prior.bond),revLabel);
     }
     if(n(prior.phone)>0){
@@ -8224,7 +8346,7 @@ function addTxn(name,item,type,amount,remark,by){
   if(!ledgerLoaded) loadLedger(); // do NOT reload unconditionally — callers mutate balances in memory first
   const t=getTxn(name);
   if(!t[item]) t[item]=[];
-  t[item].unshift({id:genId(),date:localISO(new Date()),type,amount,remark:remark||'',by:by||currentRole||'ops',dev:getDeviceName()});
+  t[item].unshift({id:genId(),date:localISO(new Date()),type,amount,remark:remark||'',by:by||currentRole||'ops',dev:getDeviceName(),...(txnMeta||{})});
   saveLedgerTxn();
 }
 function addTxnDirect(name,item,type,amount,remark,by){
@@ -8346,6 +8468,16 @@ function openLedgerDetail(name){
   document.getElementById('ledger-modal-title').textContent='Ledger: '+name;
   document.getElementById('ledger-modal-subtitle').textContent=(s.staffId||'')+(s.position?' · '+s.position:'');
   const txnTable=(rows,editable)=>'<table style="width:100%;border-collapse:collapse"><thead><tr><th style="font-size:10px;text-align:left;padding:3px 4px">Date</th><th style="font-size:10px;text-align:left">Type</th><th style="font-size:10px;text-align:right">Amount</th><th style="font-size:10px;text-align:left">Remark</th><th style="font-size:10px;text-align:left">By</th>'+(editable?'<th></th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table>';
+  const audits=Object.values(prGet(PR_KEYS.audit)).sort((a,b)=>String(a.ts).localeCompare(String(b.ts)));
+  const signed=v=>(v>=0?'+':'&#8722;')+'&#8369;'+fmt(Math.abs(v));
+  const why=e=>{
+    const line=x=>'<div style="color:var(--accent);margin-top:2px;white-space:normal">'+x+'</div>';
+    let h=(e.reason&&e.reason!==e.remark)?line('Reason: '+dirEsc(e.reason)):'';
+    audits.filter(a=>a.txnId===e.id&&a.staff===name).forEach(a=>{
+      h+=line('Edited '+dirEsc(fmtDate(localISO(new Date(a.ts))))+': '+signed(n(a.old.amount))+' &#8594; '+signed(n(a.new.amount))+' &middot; '+dirEsc(a.reason||'no reason')+' &middot; '+dirEsc(a.who||a.by||''));
+    });
+    return h;
+  };
   const txnRows=(item)=>{
     const entries=(t[item]||[]);
     if(!entries.length) return '<tr><td colspan="6" style="color:var(--text2);font-size:11px;padding:6px">No transactions yet.</td></tr>';
@@ -8353,21 +8485,21 @@ function openLedgerDetail(name){
       +'<td style="font-size:10px;padding:3px 4px">'+e.date+'</td>'
       +'<td style="font-size:10px;color:var(--text2)">'+e.type+(e._edited?' <span title="This entry was edited — see audit trail" style="color:var(--accent)">&#9998;</span>':'')+'</td>'
       +'<td style="font-size:10px;text-align:right;color:'+(e.amount>=0?'var(--red)':'var(--green)')+';">'+(e.amount>=0?'+':'')+'&#8369;'+fmt(Math.abs(e.amount))+'</td>'
-      +'<td style="font-size:10px;color:var(--text2)">'+(e.remark||'&#8212;')+'</td>'
-      +'<td style="font-size:10px;color:var(--text3)">'+e.by+'</td>'
+      +'<td style="font-size:10px;color:var(--text2);white-space:normal;min-width:120px">'+(e.remark||'&#8212;')+why(e)+'</td>'
+      +'<td style="font-size:10px;color:var(--text3)">'+(e.who?dirEsc(e.who):e.by)+'</td>'
       +'<td style="font-size:10px;text-align:right;padding-right:4px"><span style="cursor:pointer" title="Edit this entry (audited)" onclick="openEditTxn(\''+item+'\',\''+e.id+'\')">&#9998;</span></td>'
       +'</tr>').join('');
   };
   const ap=l.phone.find(p=>p.status==='active');
 document.getElementById('ledger-modal-body').innerHTML=
-    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">'
+    '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px">'
     // CA
     +'<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px">'
     +'<div style="display:flex;justify-content:space-between;margin-bottom:8px"><span style="font-weight:700">Cash Advance (CA)</span><span style="font-size:18px;font-weight:700;color:'+(l.ca>0?'var(--red)':'var(--text2)')+'">&#8369;'+fmt(l.ca)+'</span></div>'
     +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">'
     +'<div><label style="font-size:10px;color:var(--text2)">Amount</label><input type="number" class="form-input" id="lca-amount" placeholder="0" style="font-size:11px"></div>'
     +'<div><label style="font-size:10px;color:var(--text2)">Type</label><select class="form-select" id="lca-type" style="font-size:11px"><option value="given">Given to staff (+CA)</option><option value="deducted">Deducted from staff (-CA)</option></select></div>'
-    +'<div style="grid-column:span 2"><label style="font-size:10px;color:var(--text2)">Remark (optional)</label><input type="text" class="form-input" id="lca-remark" placeholder="e.g. Emergency advance" style="font-size:11px"></div>'
+    +'<div style="grid-column:span 2"><label style="font-size:10px;color:var(--text2)">Reason / comment (required)</label><input type="text" class="form-input" id="lca-remark" placeholder="e.g. Emergency advance" style="font-size:11px"></div>'
     +'</div><button class="btn btn-primary btn-sm" style="width:100%" onclick="saveLedgerEntry(currentLedgerName,\'ca\')">Save CA Entry</button>'
     +'<div style="margin-top:10px;font-size:11px;font-weight:700;color:var(--text2)">Transaction Log</div>'
     +'<div style="max-height:160px;overflow-y:auto;margin-top:4px">'+txnTable(txnRows('ca'),true)+'</div>'
@@ -8378,7 +8510,7 @@ document.getElementById('ledger-modal-body').innerHTML=
     +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">'
     +'<div><label style="font-size:10px;color:var(--text2)">Amount</label><input type="number" class="form-input" id="lbond-amount" placeholder="0" style="font-size:11px"></div>'
     +'<div><label style="font-size:10px;color:var(--text2)">Type</label><select class="form-select" id="lbond-type" style="font-size:11px"><option value="deducted">Deducted from pay (+savings)</option><option value="returned">Returned to staff (-)</option></select></div>'
-    +'<div style="grid-column:span 2"><label style="font-size:10px;color:var(--text2)">Remark (optional)</label><input type="text" class="form-input" id="lbond-remark" placeholder="e.g. Week 28 bond deduction" style="font-size:11px"></div>'
+    +'<div style="grid-column:span 2"><label style="font-size:10px;color:var(--text2)">Reason / comment (required)</label><input type="text" class="form-input" id="lbond-remark" placeholder="e.g. Week 28 bond deduction" style="font-size:11px"></div>'
     +'</div>'
     +(currentRole==='owner'?'<button class="btn btn-ghost btn-sm" style="width:100%;margin-bottom:4px" onclick="openBondPayout(currentLedgerName)">&#128176; Process Bond Payout</button>':'')
     +'<button class="btn btn-primary btn-sm" style="width:100%" onclick="saveLedgerEntry(currentLedgerName,\'bond\')">Save Bond Entry</button>'
@@ -8430,7 +8562,8 @@ function openEditTxn(item,txnId){
   const arr=(getTxn(name)[item])||[];
   const e=arr.find(x=>x.id===txnId);
   if(!e){ toast('Entry not found','error'); return; }
-  editingTxn={name,item,id:txnId};
+  editingTxn={name,item,id:txnId,snap:JSON.stringify([e.date,n(e.amount),e.remark||'',e._u||''])};
+  document.getElementById('txn-edit-who').value=currentName||'';
   document.getElementById('txn-edit-subtitle').textContent=name+' · '+item.toUpperCase()+' · '+e.type;
   document.getElementById('txn-edit-date').value=e.date||'';
   document.getElementById('txn-edit-amount').value=Math.abs(n(e.amount));
@@ -8447,9 +8580,11 @@ function openEditTxn(item,txnId){
   document.getElementById('txn-edit-modal').classList.add('open');
 }
 function closeEditTxn(){ editingTxn=null; document.getElementById('txn-edit-modal').classList.remove('open'); }
-function saveEditTxn(){
+function saveEditTxn(){ return moneyRun(saveEditTxnRun); }
+async function saveEditTxnRun(){
   if(!editingTxn) return;
-  const {name,item,id}=editingTxn;
+  const open=editingTxn, {name,item,id}=open;
+  if(!await moneyFresh()||editingTxn!==open) return;
   loadLedger();
   const arr=(getTxn(name)[item])||[];
   const e=arr.find(x=>x.id===id);
@@ -8460,13 +8595,18 @@ function saveEditTxn(){
   const newAmount=sign*absAmt;
   const newRemark=document.getElementById('txn-edit-remark').value.trim();
   const reason=document.getElementById('txn-edit-reason').value.trim();
+  const who=document.getElementById('txn-edit-who').value.trim();
   if(!newDate){ toast('Date is required','error'); return; }
+  if(reason.length<3){ toast('Please type a reason for the edit','error'); return; }
+  if(!who){ toast('Please type your name','error'); return; }
+  if(JSON.stringify([e.date,n(e.amount),e.remark||'',e._u||''])!==open.snap){ moneyStop('This entry was changed on another computer. Close this box and open it again.'); return; }
   const oldSnap={date:e.date,amount:n(e.amount),remark:e.remark||''};
   if(oldSnap.date===newDate && oldSnap.amount===newAmount && oldSnap.remark===newRemark){ toast('No changes to save','error'); return; }
   // Reversal-reapply: balance -= old effect, += new effect (net: delta)
   const delta=newAmount-oldSnap.amount;
   const l=getLedger(name);
-  l[item]=n(l[item])+delta;
+  if(delta<-0.005 && n(l[item])+delta<-0.005){ moneyStop('This change would put the '+(item==='ca'?'CA':'Bond')+' balance below zero (balance now ₱'+fmt(n(l[item]))+').'); return; }
+  l[item]=tmC(n(l[item])+delta);
   touchLedger(name);
   // Update the entry; _u lets multi-machine merge keep the newest version
   e.date=newDate; e.amount=newAmount; e.remark=newRemark; e._edited=true; e._u=new Date().toISOString();
@@ -8475,7 +8615,7 @@ function saveEditTxn(){
   const aid='aud_'+genId();
   audit[aid]={id:aid, ts:new Date().toISOString(), staff:name, item, txnId:id,
     old:oldSnap, new:{date:newDate,amount:newAmount,remark:newRemark},
-    reason, by:currentRole||'ops', dev:getDeviceName()};
+    reason, who, by:currentRole||'ops', dev:getDeviceName()};
   localStorage.setItem(PR_KEYS.audit, JSON.stringify(audit));
   saveLedger(); saveLedgerTxn(); scheduleCloudPush();
   closeEditTxn();
@@ -8484,26 +8624,38 @@ function saveEditTxn(){
   renderLedgerSummary();
 }
 
-function saveLedgerEntry(name,item){
+function saveLedgerEntry(name,item){ return moneyRun(()=>saveLedgerEntryRun(name,item)); }
+async function saveLedgerEntryRun(name,item){
+  if(item==='ca'||item==='bond'){
+    const pre=item==='ca'?'lca':'lbond', label=item==='ca'?'CA':'Bond';
+    const amount=n(document.getElementById(pre+'-amount').value);
+    const type=document.getElementById(pre+'-type').value;
+    const remark=document.getElementById(pre+'-remark').value.trim();
+    if(!(amount>0)){toast('Enter an amount','error');return;}
+    const up=(type==='given'||(item==='bond'&&type==='deducted'));
+    const check=async()=>{
+      if(!await moneyFresh()) return false;
+      loadLedger();
+      const bal=n(getLedger(name)[item]);
+      if(!up && amount>bal+0.005){ moneyStop('₱'+fmt(amount)+' is more than the '+label+' balance (₱'+fmt(Math.max(0,bal))+').'); openLedgerDetail(name); return false; }
+      return true;
+    };
+    if(!await check()) return;
+    const meta=await askReason(label+' entry: '+(up?'+':'−')+'₱'+fmt(amount), name, remark); if(!meta) return;
+    if(!await check()) return;
+    const l=getLedger(name);
+    l[item]=tmC(n(l[item])+(up?amount:-amount));
+    txnMeta=meta;
+    addTxn(name,item,type,up?amount:-amount,meta.reason);
+    touchLedger(name); saveLedger();
+    toast('Ledger updated','success');
+    renderLedgerSummary();
+    openLedgerDetail(name);
+    return;
+  }
   loadLedger();
   const l=getLedger(name);
-  if(item==='ca'){
-    const amount=n(document.getElementById('lca-amount').value);
-    const type=document.getElementById('lca-type').value;
-    const remark=document.getElementById('lca-remark').value.trim();
-    if(!amount){toast('Enter an amount','error');return;}
-    if(type==='given') l.ca+=amount;
-    else l.ca-=amount;
-    addTxn(name,'ca',type,type==='given'?amount:-amount,remark);
-  } else if(item==='bond'){
-    const amount=n(document.getElementById('lbond-amount').value);
-    const type=document.getElementById('lbond-type').value;
-    const remark=document.getElementById('lbond-remark').value.trim();
-    if(!amount){toast('Enter an amount','error');return;}
-    if(type==='deducted') l.bond+=amount;
-    else l.bond-=amount;
-    addTxn(name,'bond',type,type==='deducted'?amount:-amount,remark);
-  } else if(item==='phone'){
+  if(item==='phone'){
     const ap=l.phone.find(p=>p.status==='active');
     if(!ap){toast('No active phone record','error');return;}
     const amount=n(document.getElementById('lphone-amount').value);
@@ -8552,7 +8704,9 @@ function openAddPhone(name){
   openLedgerDetail(name);
 }
 
-function openBondPayout(name){
+function openBondPayout(name){ return moneyRun(()=>openBondPayoutRun(name)); }
+async function openBondPayoutRun(name){
+  if(!await moneyFresh()) return;
   loadLedger();
   const l=getLedger(name);
   if(!l.bond){toast('No bond balance to pay out','error');return;}
@@ -8562,8 +8716,15 @@ function openBondPayout(name){
   const total=l.bond+bonus;
   if(!confirm('Pay out ₱'+fmt(l.bond)+' + ₱'+fmt(bonus)+' bonus ('+pct+'%) = ₱'+fmt(total)+' to '+name+'?')) return;
   const remark='Bond payout: ₱'+fmt(l.bond)+' + '+pct+'% bonus ₱'+fmt(bonus)+' = ₱'+fmt(total);
-  addTxn(name,'bond','payout',-l.bond,remark);
-  l.bond=0;
+  const seen=n(l.bond);
+  const meta=await askReason('Bond payout ₱'+fmt(total), name); if(!meta) return;
+  if(!await moneyFresh()) return;
+  loadLedger();
+  const fresh=getLedger(name);
+  if(Math.abs(n(fresh.bond)-seen)>0.005){ moneyStop('The Bond balance changed. Start the payout again.'); openLedgerDetail(name); return; }
+  txnMeta=meta;
+  addTxn(name,'bond','payout',-seen,remark);
+  fresh.bond=0;
   touchLedger(name);
   saveLedger();
   toast('Bond payout processed','success');
