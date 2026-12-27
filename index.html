@@ -1434,7 +1434,7 @@ let currentPage=1;
 const PAGE_SIZE=50;
 
 // ===== APP VERSION =====
-const APP_VERSION = '202612221400'; // Salaried 13th month: paid leave counts, per-person basis (From slips ÷ 12 / Full month / Typed amount). Previous: 202612211330 // // A person with two Staff records is counted once (CA & Bond report, slip list). Previous: New 13th slip format for everyone in Staff (draft until finalized); one combined slip for position changes; CA as of payment date. Previous: Bond return has its own slip, window and date (live CA until finalized); 13th Month slip shows the 13th month only. Previous: 13th Month + Bond printed slips from the saved figures (trips, CA before/after, monthly Bond). Previous: 13th Month slip: 'amount actually paid' + rounding line, and paste-list of what was already paid. Previous: 202612191900 // Separate 13th Month payslip (own slip per person; weekly/office slips no longer carry the year-end payout; stale-screen guard). Previous: 202612191820 // Hotfix: payslips no longer auto-fill the 13th month when opened (Fill button only). Previous: 202612191450 // 13th Month: unfinalized payslip auto-refreshes the Ready snapshot when the figure moved since Apply (was refilling the old amount). Previous: 202612191235 // 13th Month: combined line for people in both the trip-paid and salaried tables (e.g. trips then yard supervisor). Previous: 13th Month: per-person solo adjustment box (blank = default 600). Previous: 13th Month: solo adjustment (default 600 per solo trip, editable) taken off driver pay before ÷ 12; new Solo adj. column. Previous: Solo trip entry: tick on the trip form splits Driver Pay into driver part + helper-work part (Driver Pay stays the total); solo flag + helper-work total on payslips (screen, print, bulk). Previous: 13th Month: now actual trip pay ÷ 12 (fixed-rate kept as grey reference), new Solo trips column. Previous: New Summary: where the money is (paid/waiting/overdue/not billed), real profit after all costs (higher of real vs 25%), what is not included, cut-offs folded by month. Also: Year-rollover safety: dates use Philippine local time (not UTC, which was 8h behind before 8am); a save clash now merges both people's changes instead of losing one. Previous: '202612121340' Year-end settlement: 13th month, Bond (+return %) and bonus against CA; Apply to payslip
+const APP_VERSION = '202612271215'; // Cutoff: newest suggestions first, and a warning when the cutoff does not match the trip date. Previous: 202612221400 // Salaried 13th month: paid leave counts, per-person basis (From slips ÷ 12 / Full month / Typed amount). Previous: 202612211330 // // A person with two Staff records is counted once (CA & Bond report, slip list). Previous: New 13th slip format for everyone in Staff (draft until finalized); one combined slip for position changes; CA as of payment date. Previous: Bond return has its own slip, window and date (live CA until finalized); 13th Month slip shows the 13th month only. Previous: 13th Month + Bond printed slips from the saved figures (trips, CA before/after, monthly Bond). Previous: 13th Month slip: 'amount actually paid' + rounding line, and paste-list of what was already paid. Previous: 202612191900 // Separate 13th Month payslip (own slip per person; weekly/office slips no longer carry the year-end payout; stale-screen guard). Previous: 202612191820 // Hotfix: payslips no longer auto-fill the 13th month when opened (Fill button only). Previous: 202612191450 // 13th Month: unfinalized payslip auto-refreshes the Ready snapshot when the figure moved since Apply (was refilling the old amount). Previous: 202612191235 // 13th Month: combined line for people in both the trip-paid and salaried tables (e.g. trips then yard supervisor). Previous: 13th Month: per-person solo adjustment box (blank = default 600). Previous: 13th Month: solo adjustment (default 600 per solo trip, editable) taken off driver pay before ÷ 12; new Solo adj. column. Previous: Solo trip entry: tick on the trip form splits Driver Pay into driver part + helper-work part (Driver Pay stays the total); solo flag + helper-work total on payslips (screen, print, bulk). Previous: 13th Month: now actual trip pay ÷ 12 (fixed-rate kept as grey reference), new Solo trips column. Previous: New Summary: where the money is (paid/waiting/overdue/not billed), real profit after all costs (higher of real vs 25%), what is not included, cut-offs folded by month. Also: Year-rollover safety: dates use Philippine local time (not UTC, which was 8h behind before 8am); a save clash now merges both people's changes instead of losing one. Previous: '202612121340' Year-end settlement: 13th month, Bond (+return %) and bonus against CA; Apply to payslip
 // prev: '202612111930'; Trip form availability: plate/driver/helper lists grouped 🟢 available / 🟠 already on a trip that day / 🔴 under repair, with a warning box (never blocks save). Previous: + version-gate fix (currentName was undefined, so the block screen and green Publish button never appeared). + MR/CV group counters saved in the data file (survive archiving). Year rollover prep: continuous week numbers (2027 Wk1 = week 54, shown as '2027 Wk 1'), Year filter on trips, year-grouped payroll week pickers, 13th Month year selector + year-scoped rates/bonus/paid, per-year payroll history totals; neutral titles.
 // prev: '202611142240'; // 13th Month: Paid column + Paid/Still-to-pay cards + CSV download; new Owner-only CA & Bond report tab with critical flags. Earlier: 13th Month: per-person driver/helper rate overrides (blank = default). Earlier: 13th Month & Bonus Report tab (Owner): trip-rate-based 13th month for drivers/helpers + standard-pay-based for office/admin/tech, per-person discretionary bonus, total cost view, print; Staff tab 13th month column. Previous: Payment status dots (matches billing.html's own period logic), fully-paid periods collapse into a summary row (Collapse/Expand all, chevron toggle), dupe UI simplified (EXACT/SIMILAR now small badges, no banner), per-BU client badge colors
 // prev: '202609172000'; // Added DR # and Trip Ticket as toggleable columns (off by default, on in Billing check/Operations presets); DR # added to search (trip ticket was already searchable)
@@ -3232,6 +3232,14 @@ function saveTrip(){
       if(!confirm(`ℹ️ ${t.convoyGroupId} already links ${usedBy} other trucks. Add this as another truck in the same convoy?`))return;
     }
   }
+  // Warn (never block) when the cutoff is far from the trip date, e.g. last year's cutoff picked by mistake.
+  const before=editingId?trips.find(x=>x.id===editingId):null;
+  if(!before || before.cutoff!==t.cutoff || before.tripStartDate!==t.tripStartDate || before.dispatchedDate!==t.dispatchedDate){
+    const gap=cutoffGapDays(t);
+    if(gap!==null && gap>CUTOFF_GAP_DAYS){
+      if(!confirm(`⚠️ CHECK THE CUTOFF: this trip starts ${t.tripStartDate}, but the cutoff is ${t.cutoff} — ${gap} days apart. Is the month and year right?\n\nOK = save anyway\nCancel = go back and correct it`))return;
+    }
+  }
   if(!t.code){
     const d=new Date(t.tripStartDate);
     const yy=String(d.getFullYear()).slice(2),mm=String(d.getMonth()+1).padStart(2,'0'),dd2=String(d.getDate()).padStart(2,'0');
@@ -3654,6 +3662,16 @@ function updateStats(){
   document.getElementById('stat-pct').textContent=cnt>0?pct(sumPct/cnt):'0%';
   document.getElementById('stat-profit').style.color=sumIncome>=0?'var(--green)':'var(--red)';
 }
+// Sort key for cutoff suggestions: unreadable text goes to the end of a newest-first list.
+function cutoffNewestKey(co){ const k=parseCutoffSortKey(co); return k===99999999?0:k; }
+// Days between a trip and its cutoff period (0 = inside it). Uses the closer of trip start and dispatch date,
+// because trips often start 1-2 days after the cutoff they were dispatched in. null = cannot tell.
+const CUTOFF_GAP_DAYS=7;
+function cutoffGapDays(t){
+  const p=parseCutoff(t.cutoff); if(!p) return null;
+  const gaps=[t.tripStartDate,t.dispatchedDate].filter(Boolean).map(d=>d<p.start?daysBetween(d,p.start):d>p.end?daysBetween(p.end,d):0);
+  return gaps.length?Math.min(...gaps):null;
+}
 function updateFilterOptions(){
   const areas=[...new Set(trips.map(t=>t.area).filter(Boolean))].sort();
   const weeks=[...new Set(trips.map(t=>t.weekMon).filter(x=>x||x===0))].sort((a,b)=>b-a); // latest week on top
@@ -3679,9 +3697,11 @@ function updateFilterOptions(){
   if(dlClient) dlClient.innerHTML=clients.map(c=>`<option>${c}</option>`).join('');
 
   // Cutoff datalist — from existing trip data, normalized
-  const usedCutoffs=[...new Set(trips.map(t=>normalizeCutoff(t.cutoff||'')).filter(Boolean))].sort((a,b)=>{ try{return parseCutoffDate(a)-parseCutoffDate(b);}catch(e){return 0;} });
+  const usedCutoffs=[...new Set(trips.map(t=>normalizeCutoff(t.cutoff||'')).filter(Boolean))].sort((a,b)=>cutoffNewestKey(b)-cutoffNewestKey(a)); // newest first, so last year's never comes up first
   const dlCutoff=document.getElementById('dl-cutoff');
   if(dlCutoff) dlCutoff.innerHTML=usedCutoffs.map(c=>`<option>${c}</option>`).join('');
+  const fCutoff=document.getElementById('f-cutoff');
+  if(fCutoff) fCutoff.placeholder='JAN.01-10,'+localISO(new Date()).slice(0,4);
 
   populateDriverFilter();
 }

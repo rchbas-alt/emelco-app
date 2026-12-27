@@ -525,7 +525,7 @@ tr.en-section.clickable:hover td{background:#eceef3}
    Entry model: one row per BU + SBU + TYPE + Trip Start/End period.
    SI# is an optional field on an entry, not a grouping key.
    ============================================================ */
-const APP_VERSION = '202612161940'; // Trips now load for every BU in billing (Setup list + entries) instead of a fixed CCAC/CMIP/CDI list — fixes FAST showing 0 trips in the trip-vs-billing check.
+const APP_VERSION = '202612271215'; // Two people saving at once: only what each person changed is applied, so an older open page no longer undoes newer work. Previous: 202612161940 // Trips now load for every BU in billing (Setup list + entries) instead of a fixed CCAC/CMIP/CDI list — fixes FAST showing 0 trips in the trip-vs-billing check.
 // prev: '202612031100';
 const CLIENT   = 'CCAC';
 const DEFAULT_CLIENTS = ['CCAC','CMIP','CDI']; // always included
@@ -689,38 +689,70 @@ async function cloudGetJSON(api){
   return { sha:meta.sha, data:JSON.parse(text) };
 }
 
-let saveTimer=null, isSaving=false;
+let saveTimer=null, isSaving=false, saveAgain=false;
+let billingBase=null; // the billing file as this page last saw it in the cloud — tells our own changes apart from old data
+const cloneB=x=>JSON.parse(JSON.stringify(x));
 function saveBilling(){ clearTimeout(saveTimer); setSync('⏳ saving…','var(--accent)'); saveTimer=setTimeout(doSaveBilling,800); }
 async function doSaveBilling(){
-  if(isSaving) return; isSaving=true;
+  if(isSaving){ saveAgain=true; return; } isSaving=true; saveAgain=false;
   try{
     STATE.meta={client:CLIENT,year:YEAR}; STATE.savedAt=new Date().toISOString(); STATE.savedBy=getDeviceName();
-    const content=toB64Utf8(JSON.stringify(STATE,null,2));
+    const sent=JSON.stringify(STATE,null,2);
+    const content=toB64Utf8(sent);
     const body={ message:`Billing update ${new Date().toLocaleString('en-PH')}`, content };
     if(billingSha) body.sha=billingSha;
     const r=await fetch(BILLING_API,{method:'PUT',headers:{...HDRS,'Content-Type':'application/json'},body:JSON.stringify(body)});
-    if(r.ok){ const d=await r.json(); billingSha=d.content.sha; setSync('☁️ saved','var(--green)'); }
+    if(r.ok){ const d=await r.json(); billingSha=d.content.sha; billingBase=normalize(JSON.parse(sent)); localStorage.removeItem('emelco_billing_backup'); setSync('☁️ saved','var(--green)'); }
     else if(r.status===409||r.status===422){
       setSync('⚠️ conflict — reloading','var(--red)');
       const got=await cloudGetJSON(BILLING_API);
-      if(!got.__missing){ billingSha=got.sha; STATE=mergeBilling(STATE,got.data); renderAll(); toast('Another device saved first — merged latest','error'); }
+      if(!got.__missing){ billingSha=got.sha; STATE=mergeBilling(STATE,got.data); billingBase=normalize(cloneB(got.data)); renderAll(); toast('Someone else saved first — their changes and yours are both kept'); }
       isSaving=false; saveBilling(); return;
     } else { throw new Error('PUT '+r.status); }
   }catch(e){
     console.error(e); setSync('⚠️ offline — kept locally','var(--red)');
-    localStorage.setItem('emelco_billing_backup',JSON.stringify(STATE));
+    try{ localStorage.setItem('emelco_billing_backup',JSON.stringify({...STATE,_base:billingBase})); }catch(_){}
   }finally{ isSaving=false; }
+  if(saveAgain) saveBilling(); // something was changed while the last save was still running
+}
+/* Three-way merge: start from the cloud copy and apply only what was changed on THIS page since it last
+   saw the cloud (billingBase). Records not touched here always keep the cloud version. */
+const PAY_FIELDS=['status','paidDate','chequeNo','chequeAmount','chequeRemark','locked','mismatchFlag','mismatchDiff']; // belong together
+const VOID_FIELDS=['voided','voidReason','voidedBy','voidedAt'];
+// Empty values count as equal: re-saving an old entry fills in blanks, and that is not a change.
+const sameVal=(a,b)=>{ const f=v=>(v===undefined||v===null||v===''||v===false||v===0||(Array.isArray(v)&&!v.length))?'':JSON.stringify(v); return f(a)===f(b); };
+function sameRec(a,b){ return [...new Set([...Object.keys(a),...Object.keys(b)])].every(k=>sameVal(a[k],b[k])); }
+function mergeEntry(base,local,remote){
+  const out={...remote}, done=new Set(['unlockLog']);
+  [PAY_FIELDS,VOID_FIELDS].forEach(g=>{
+    g.forEach(k=>done.add(k));
+    if(g.some(k=>k in local && !sameVal(local[k],base[k]))) g.forEach(k=>{ if(k in local) out[k]=local[k]; });
+  });
+  Object.keys(local).forEach(k=>{ if(!done.has(k) && !sameVal(local[k],base[k])) out[k]=local[k]; });
+  const seen=new Set(), log=[...(remote.unlockLog||[]),...(local.unlockLog||[])].filter(x=>{ const s=JSON.stringify(x); return seen.has(s)?false:seen.add(s); });
+  if(log.length) out.unlockLog=log;
+  return out;
+}
+function mergeList(base,local,remote,key,mergeOne){
+  const map=a=>new Map((a||[]).map(x=>[x[key],x])), B=map(base), L=map(local), R=map(remote), out=[];
+  (local||[]).forEach(x=>{ const k=x[key]; if(!R.has(k) && (!B.has(k) || !sameRec(x,B.get(k)))) out.push(x); }); // new here, or edited here after being removed elsewhere
+  (remote||[]).forEach(r=>{ const k=r[key], l=L.get(k), b=B.get(k);
+    if(!l){ if(!b || !sameRec(r,b)) out.push(r); return; }          // removed here, unless someone changed it meanwhile
+    if(!b) out.push(sameRec(l,r)?r:mergeOne(r,l,r));
+    else out.push(sameRec(l,b)?r:mergeOne(b,l,r));
+  });
+  return out;
+}
+function mergeBus(base,local,remote){
+  const mergeSbus=(b,l,r)=>[...r.filter(x=>l.includes(x)||!b.includes(x)),...l.filter(x=>!b.includes(x)&&!r.includes(x))];
+  const names=mergeSbus(base.map(x=>x.name),local.map(x=>x.name),remote.map(x=>x.name)), get=(a,nm)=>(a.find(x=>x.name===nm)||{}).sbus||[];
+  return names.map(nm=>{ const src=remote.find(x=>x.name===nm)||local.find(x=>x.name===nm); return {...src,sbus:mergeSbus(get(base,nm),get(local,nm),get(remote,nm))}; });
 }
 function mergeBilling(local,remote){
-  const out=normalize(remote);
-  const byId={}; out.entries.forEach(i=>byId[i.id]=i);
-  local.entries.forEach(i=>{ byId[i.id]=i; }); // local wins on same id (last edit in this device)
-  out.entries=Object.values(byId);
-  if((local.bus||[]).length>=out.bus.length) out.bus=local.bus;
-  // dupeAcks — union by key, local wins on same key (last edit in this device)
-  const ackByKey={}; (out.dupeAcks||[]).forEach(i=>ackByKey[i.key]=i);
-  (local.dupeAcks||[]).forEach(i=>{ ackByKey[i.key]=i; });
-  out.dupeAcks=Object.values(ackByKey);
+  const out=normalize(cloneB(remote)), base=billingBase||{bus:[],entries:[],dupeAcks:[]};
+  out.entries=mergeList(base.entries,local.entries,out.entries,'id',mergeEntry);
+  out.bus=mergeBus(base.bus,local.bus||[],out.bus);
+  out.dupeAcks=mergeList(base.dupeAcks,local.dupeAcks,out.dupeAcks,'key',(b,l)=>l);
   return out;
 }
 function normalize(b){
@@ -738,10 +770,16 @@ async function boot(){
   try{
     const got=await cloudGetJSON(BILLING_API);
     if(got.__missing){ setSync('☁️ new file on first save','var(--accent)'); seedBUs(); }
-    else { billingSha=got.sha; STATE=normalize(got.data); setSync('☁️ synced','var(--green)'); }
+    else {
+      // After a Sync press, a change that never reached the cloud (e.g. saved while offline) is kept and saved now.
+      const cloud=normalize(cloneB(got.data)), merged=billingBase?mergeBilling(STATE,got.data):normalize(got.data);
+      const pending=['entries','bus','dupeAcks'].some(k=>JSON.stringify(merged[k])!==JSON.stringify(cloud[k]));
+      billingSha=got.sha; STATE=merged; billingBase=cloud; setSync('☁️ synced','var(--green)');
+      if(pending) saveBilling();
+    }
   }catch(e){
     const bk=localStorage.getItem('emelco_billing_backup');
-    if(bk){ STATE=normalize(JSON.parse(bk)); }
+    if(bk && !billingBase){ const o=JSON.parse(bk); STATE=normalize(o); billingBase=normalize(cloneB(o._base||o)); }
     setSync('⚠️ offline — local data','var(--red)');
     toast('Couldn\'t reach billing file. Add "'+BILLING_FILE+'" to Worker ALLOWED_PATHS.','error');
   }
@@ -1669,10 +1707,11 @@ function ensureUnlocked(e){
   toast('Entry unlocked by '+(currentName||'Unknown'));
   return true;
 }
+let editOrig=null; // the entry as it looked when the edit window opened
 function openEntry(id){
   const e=id?STATE.entries.find(x=>x.id===id):null;
   if(e && e.locked){ if(!ensureUnlocked(e)) return; renderEntries(); }
-  editingId=e?e.id:null;
+  editingId=e?e.id:null; editOrig=e?cloneB(e):null;
   $('#entryModalTitle').textContent=e?'Edit entry':'New billing entry';
   $('#eBu').innerHTML=buOpts(e?.bu||'');
   $('#eSbu').innerHTML=sbuOpts(e?.bu||'', e?.sbu||'');
@@ -1699,7 +1738,7 @@ function saveEntry(){
   if(conflict){ toast(conflict.voided ? `SI# ${si} was voided (${conflict.voidReason||'no reason given'}) — pick a different SI#` : `SI# ${si} already used on an existing entry (${conflict.bu}/${conflict.sbu}/${conflict.type}) — edit that one instead`,'error'); return; }
   const isPaid=$('#eStatus').value==='paid';
   const prev = editingId ? STATE.entries.find(x=>x.id===editingId) : null;
-  const entry={ id:editingId||uid(), bu, sbu, type:$('#eType').value,
+  let entry={ id:editingId||uid(), bu, sbu, type:$('#eType').value,
     tripStart:$('#eStart').value, tripEnd:$('#eEnd').value, si:$('#eSi').value.trim(),
     status:$('#eStatus').value, submitted:$('#eSubmitted').value, dueDays:parseInt($('#eDueDays').value)||30,
     paidDate:isPaid?$('#ePaidDate').value:'',
@@ -1710,7 +1749,10 @@ function saveEntry(){
     locked:prev?.locked||false, mismatchFlag:prev?.mismatchFlag||false, mismatchDiff:prev?.mismatchDiff||0, unlockLog:prev?.unlockLog||[],
     voided:prev?.voided||false, voidReason:prev?.voidReason||'', voidedBy:prev?.voidedBy||'', voidedAt:prev?.voidedAt||'',
     source: editingId ? (prev?.source||'manual') : 'manual' };
-  if(editingId){ const ix=STATE.entries.findIndex(x=>x.id===editingId); STATE.entries[ix]=entry; }
+  // Someone else's change arrived while this window was open: keep it, and apply only what was edited here.
+  if(prev && editOrig && !sameRec(prev,editOrig)) entry=mergeEntry(editOrig,entry,prev);
+  const ix=editingId?STATE.entries.findIndex(x=>x.id===editingId):-1;
+  if(ix>=0) STATE.entries[ix]=entry;
   else STATE.entries.unshift(entry);
   closeEntry(); renderAll(); saveBilling(); toast('Entry saved');
 }
