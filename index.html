@@ -1435,7 +1435,7 @@ let currentPage=1;
 const PAGE_SIZE=50;
 
 // ===== APP VERSION =====
-const APP_VERSION = '202612271453'; // CA & Bond safety: latest data before Finalize, no over-deduction or negative Bond, reason + name on re-finalize, edits and hand entries. Previous: 202612271215 // Cutoff: newest suggestions first, and a warning when the cutoff does not match the trip date. Previous: 202612221400 // Salaried 13th month: paid leave counts, per-person basis (From slips ÷ 12 / Full month / Typed amount). Previous: 202612211330 // // A person with two Staff records is counted once (CA & Bond report, slip list). Previous: New 13th slip format for everyone in Staff (draft until finalized); one combined slip for position changes; CA as of payment date. Previous: Bond return has its own slip, window and date (live CA until finalized); 13th Month slip shows the 13th month only. Previous: 13th Month + Bond printed slips from the saved figures (trips, CA before/after, monthly Bond). Previous: 13th Month slip: 'amount actually paid' + rounding line, and paste-list of what was already paid. Previous: 202612191900 // Separate 13th Month payslip (own slip per person; weekly/office slips no longer carry the year-end payout; stale-screen guard). Previous: 202612191820 // Hotfix: payslips no longer auto-fill the 13th month when opened (Fill button only). Previous: 202612191450 // 13th Month: unfinalized payslip auto-refreshes the Ready snapshot when the figure moved since Apply (was refilling the old amount). Previous: 202612191235 // 13th Month: combined line for people in both the trip-paid and salaried tables (e.g. trips then yard supervisor). Previous: 13th Month: per-person solo adjustment box (blank = default 600). Previous: 13th Month: solo adjustment (default 600 per solo trip, editable) taken off driver pay before ÷ 12; new Solo adj. column. Previous: Solo trip entry: tick on the trip form splits Driver Pay into driver part + helper-work part (Driver Pay stays the total); solo flag + helper-work total on payslips (screen, print, bulk). Previous: 13th Month: now actual trip pay ÷ 12 (fixed-rate kept as grey reference), new Solo trips column. Previous: New Summary: where the money is (paid/waiting/overdue/not billed), real profit after all costs (higher of real vs 25%), what is not included, cut-offs folded by month. Also: Year-rollover safety: dates use Philippine local time (not UTC, which was 8h behind before 8am); a save clash now merges both people's changes instead of losing one. Previous: '202612121340' Year-end settlement: 13th month, Bond (+return %) and bonus against CA; Apply to payslip
+const APP_VERSION = '202612291425'; // Payroll Trend: Bond Return slips in their own block too. Previous: 202612291415 // Payroll Trend: 13th month slips shown in their own block by payment date (owner only, view; weekly totals unchanged). Previous: 202612271453 // CA & Bond safety: latest data before Finalize, no over-deduction or negative Bond, reason + name on re-finalize, edits and hand entries. Previous: 202612271215 // Cutoff: newest suggestions first, and a warning when the cutoff does not match the trip date. Previous: 202612221400 // Salaried 13th month: paid leave counts, per-person basis (From slips ÷ 12 / Full month / Typed amount). Previous: 202612211330 // // A person with two Staff records is counted once (CA & Bond report, slip list). Previous: New 13th slip format for everyone in Staff (draft until finalized); one combined slip for position changes; CA as of payment date. Previous: Bond return has its own slip, window and date (live CA until finalized); 13th Month slip shows the 13th month only. Previous: 13th Month + Bond printed slips from the saved figures (trips, CA before/after, monthly Bond). Previous: 13th Month slip: 'amount actually paid' + rounding line, and paste-list of what was already paid. Previous: 202612191900 // Separate 13th Month payslip (own slip per person; weekly/office slips no longer carry the year-end payout; stale-screen guard). Previous: 202612191820 // Hotfix: payslips no longer auto-fill the 13th month when opened (Fill button only). Previous: 202612191450 // 13th Month: unfinalized payslip auto-refreshes the Ready snapshot when the figure moved since Apply (was refilling the old amount). Previous: 202612191235 // 13th Month: combined line for people in both the trip-paid and salaried tables (e.g. trips then yard supervisor). Previous: 13th Month: per-person solo adjustment box (blank = default 600). Previous: 13th Month: solo adjustment (default 600 per solo trip, editable) taken off driver pay before ÷ 12; new Solo adj. column. Previous: Solo trip entry: tick on the trip form splits Driver Pay into driver part + helper-work part (Driver Pay stays the total); solo flag + helper-work total on payslips (screen, print, bulk). Previous: 13th Month: now actual trip pay ÷ 12 (fixed-rate kept as grey reference), new Solo trips column. Previous: New Summary: where the money is (paid/waiting/overdue/not billed), real profit after all costs (higher of real vs 25%), what is not included, cut-offs folded by month. Also: Year-rollover safety: dates use Philippine local time (not UTC, which was 8h behind before 8am); a save clash now merges both people's changes instead of losing one. Previous: '202612121340' Year-end settlement: 13th month, Bond (+return %) and bonus against CA; Apply to payslip
 // prev: '202612111930'; Trip form availability: plate/driver/helper lists grouped 🟢 available / 🟠 already on a trip that day / 🔴 under repair, with a warning box (never blocks save). Previous: + version-gate fix (currentName was undefined, so the block screen and green Publish button never appeared). + MR/CV group counters saved in the data file (survive archiving). Year rollover prep: continuous week numbers (2027 Wk1 = week 54, shown as '2027 Wk 1'), Year filter on trips, year-grouped payroll week pickers, 13th Month year selector + year-scoped rates/bonus/paid, per-year payroll history totals; neutral titles.
 // prev: '202611142240'; // 13th Month: Paid column + Paid/Still-to-pay cards + CSV download; new Owner-only CA & Bond report tab with critical flags. Earlier: 13th Month: per-person driver/helper rate overrides (blank = default). Earlier: 13th Month & Bonus Report tab (Owner): trip-rate-based 13th month for drivers/helpers + standard-pay-based for office/admin/tech, per-person discretionary bonus, total cost view, print; Staff tab 13th month column. Previous: Payment status dots (matches billing.html's own period logic), fully-paid periods collapse into a summary row (Collapse/Expand all, chevron toggle), dupe UI simplified (EXACT/SIMILAR now small badges, no banner), per-BU client badge colors
 // prev: '202609172000'; // Added DR # and Trip Ticket as toggleable columns (off by default, on in Billing check/Operations presets); DR # added to search (trip ticket was already searchable)
@@ -5963,9 +5963,10 @@ function renderPayrollTrend(){
     weekGroups[slip.weekNum].push(slip);
   });
   const weekNums=Object.keys(weekGroups).sort((a,b)=>b-a);
-  if(!weekNums.length){ el.innerHTML='<div style="color:var(--text2);font-size:12px">No finalized pay slips yet.</div>'; return; }
+  const th13Groups=th13PayrollGroups();
+  if(!weekNums.length && !th13Groups.length){ el.innerHTML='<div style="color:var(--text2);font-size:12px">No finalized pay slips yet.</div>'; return; }
 
-  el.innerHTML=weekNums.map(wk=>{
+  const weekBlocks=weekNums.map(wk=>{
     const slipsThisWeek=weekGroups[wk];
     let weekTotal=0;
     const peopleHtml=slipsThisWeek.map(slip=>{
@@ -5988,7 +5989,51 @@ function renderPayrollTrend(){
         <tbody>${peopleHtml}</tbody>
       </table>
     </details>`;
-  }).join('');
+  });
+  // Each 13th month block sits above the first older week; it is never added into a week's total.
+  const out=[]; let g=0;
+  weekNums.forEach((wk,i)=>{
+    while(g<th13Groups.length && Number(wk)<th13Groups[g].week) out.push(th13Groups[g++].html);
+    out.push(weekBlocks[i]);
+  });
+  while(g<th13Groups.length) out.push(th13Groups[g++].html);
+  el.innerHTML=out.join('');
+}
+// Year-end slips shown under Payroll (13th month and Bond return), grouped by payment date. View only here; owner only, like the 13th Month tab.
+function th13PayrollGroups(){
+  if(!tmAccess()) return [];
+  return [...yearEndGroups('bondret'), ...yearEndGroups('th13')].sort((a,b)=>b.date.localeCompare(a.date));
+}
+function yearEndGroups(kind){
+  const bond=kind==='bondret';
+  const byDate={};
+  Object.values(payrollSlips).forEach(d=>{
+    if(!d || d.kind!==kind || !d.finalizedAt || !d.payDate) return;
+    (byDate[d.payDate]=byDate[d.payDate]||[]).push(d);
+  });
+  return Object.keys(byDate).sort().reverse().map(date=>{
+    const list=byDate[date].slice().sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+    let total=0;
+    const rows=list.map(d=>{
+      const net=bond?n(d.net):th13SlipData(d).net; total=tmC(total+net);
+      return `<tr>
+        <td style="font-size:12px">${dirEsc(d.name)}</td>
+        <td style="font-size:11px;color:var(--text2)">${dirEsc(d.position||'—')} · ${dirEsc(d.staffId||'—')}</td>
+        <td class="num-cell positive" style="font-weight:600">₱${fmt(net)}</td>
+        <td><button class="btn btn-ghost btn-sm" data-bkey="${dirEsc(d.bkey)}" onclick="${bond?'ybOpen':'th13Open'}(this.dataset.bkey)">View Slip</button></td>
+      </tr>`;
+    }).join('');
+    const label=new Date(date+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+    return {date, week:Number(computeWeekFriThu(date)), html:`<details class="${bond?'yb-payroll':'th13-payroll'}" style="border:1px solid var(--accent);border-radius:8px;margin-bottom:8px;overflow:hidden">
+      <summary style="cursor:pointer;padding:10px 12px;font-size:12px;font-weight:600;background:var(--bg3);display:flex;justify-content:space-between;align-items:center">
+        <span>${bond?'💰 Bond Return':'🎁 13th Month'}, paid ${label} <span style="color:var(--text2);font-weight:400">(${list.length} slip${list.length===1?'':'s'}, separate from weekly pay)</span></span>
+        <span class="positive">₱${fmt(total)}</span>
+      </summary>
+      <table style="width:100%">
+        <tbody>${rows}</tbody>
+      </table>
+    </details>`};
+  });
 }
 
 // Solo trips on payslips: flag on the driver's trip line + a total line
