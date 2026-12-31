@@ -151,6 +151,7 @@ body.role-operations .owner-only{display:none!important}
 <div class="tabs">
   <div class="tab active" data-tab="entries" onclick="switchTab('entries')">🧾 Entries</div>
   <div class="tab owner-only" data-tab="funds" onclick="switchTab('funds')">💰 Funds</div>
+  <div class="tab owner-only" data-tab="contrib" onclick="switchTab('contrib')">🏛️ SSS &amp; Govt</div>
   <div class="tab owner-only" data-tab="monthly" onclick="switchTab('monthly')">📅 Monthly</div>
   <div class="tab owner-only" data-tab="budget" onclick="switchTab('budget')">🎯 Budget</div>
   <div class="tab owner-only" data-tab="cushion" onclick="switchTab('cushion')">💧 Cushion</div>
@@ -202,6 +203,21 @@ body.role-operations .owner-only{display:none!important}
         <div class="table-wrapper"><table id="fund-people"></table></div>
       </div>
       <div class="hint">“Paid directly” is someone's own money or card. It is recorded, but the fund balance stays the same. Click a line to see its entries.</div>
+    </div>
+  </div>
+
+  <!-- ===== CONTRIBUTIONS ===== -->
+  <div class="page" id="page-contrib">
+    <div id="ct-msg"></div>
+    <div id="ct-body">
+      <div class="stats-row" id="ct-stats"></div>
+      <div class="toolbar">
+        <select class="filter-select" id="ct-show" onchange="renderContrib()"><option value="open">Not yet paid</option><option value="paid">Paid</option><option value="all">All</option></select>
+        <div class="spacer"></div>
+        <button class="btn btn-ghost btn-sm" onclick="openContribSettings()">Due days</button>
+      </div>
+      <div class="hint">One line per agency per month. Enter the amount from the PRN or billing statement and mark it paid. This is a payment tracker only: it does not add anything to expenses or Funds. If a due date falls on a weekend or holiday the agency may accept the next working day, but don't rely on it.</div>
+      <div class="table-wrapper"><table id="ct-table"></table></div>
     </div>
   </div>
 
@@ -440,9 +456,30 @@ body.role-operations .owner-only{display:none!important}
   </div>
 </div></div>
 
+<div class="modal-overlay" id="ct-modal"><div class="modal">
+  <div class="modal-header"><div><div class="modal-title" id="ct-title">Payment</div><div class="modal-subtitle" id="ct-sub"></div></div><div class="modal-close" onclick="closeModal('ct-modal')">✕</div></div>
+  <div class="modal-body"><div class="form-grid g3">
+    <div class="form-group"><label class="form-label" for="ct-amount">Amount (₱)</label><input type="number" step="0.01" min="0" class="form-input" id="ct-amount"></div>
+    <div class="form-group"><label class="form-label" for="ct-date">Date paid</label><input type="date" class="form-input" id="ct-date"></div>
+    <div class="form-group"><label class="form-label" for="ct-ref">Reference no.</label><input type="text" class="form-input" id="ct-ref"></div>
+  </div><div class="form-hint">Save without a date to keep the amount while it is still unpaid.</div></div>
+  <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('ct-modal')">Cancel</button><button class="btn btn-primary" onclick="saveContrib()">Save</button></div>
+</div></div>
+
+<div class="modal-overlay" id="ct-set-modal"><div class="modal">
+  <div class="modal-header"><div><div class="modal-title">Due days</div><div class="modal-subtitle">Day of the following month. Check these against your own PhilHealth and Pag-IBIG schedule.</div></div><div class="modal-close" onclick="closeModal('ct-set-modal')">✕</div></div>
+  <div class="modal-body"><div class="form-grid g2">
+    <div class="form-group"><label class="form-label" for="ct-d-sss">SSS (0 = end of month)</label><input type="number" min="0" max="31" class="form-input" id="ct-d-sss"></div>
+    <div class="form-group"><label class="form-label" for="ct-d-ph">PhilHealth</label><input type="number" min="0" max="31" class="form-input" id="ct-d-ph"></div>
+    <div class="form-group"><label class="form-label" for="ct-d-pi">Pag-IBIG</label><input type="number" min="0" max="31" class="form-input" id="ct-d-pi"></div>
+    <div class="form-group"><label class="form-label" for="ct-start">Track from month</label><input type="month" class="form-input" id="ct-start"></div>
+  </div></div>
+  <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('ct-set-modal')">Cancel</button><button class="btn btn-primary" onclick="saveContribSettings()">Save</button></div>
+</div></div>
+
 <div class="toast-container" id="toasts"></div>
 <script>
-const APP_VERSION = '202612261430'; // 2026-12-26: Funds tab (EMELCO Fund week by week, own file) and "Paid by" on expenses. Earlier: 2026-11-14: driver/helper 13th month, bonus and other pay from finalized weekly slips counted as their own payroll line. Earlier:  Expenses module, phase 1 (standalone — index.html and fleet.html untouched)
+const APP_VERSION = '202612301400'; // 2026-12-30: SSS / PhilHealth / Pag-IBIG payment tracker tab (own file emelco_contrib.json). Earlier: 2026-12-26: Funds tab (EMELCO Fund week by week, own file) and "Paid by" on expenses. Earlier: 2026-11-14: driver/helper 13th month, bonus and other pay from finalized weekly slips counted as their own payroll line. Earlier:  Expenses module, phase 1 (standalone — index.html and fleet.html untouched)
 
 // ---- proxy wiring: identical mechanism to index.html / fleet.html / billing.html ----
 const PROXY_URL    = 'https://emelco-proxy.rchbas.workers.dev';
@@ -1135,6 +1172,7 @@ function switchTab(t){
   document.body.classList.toggle('owner-tab', isOwner() && t!=='entries');
   if(t==='funds'){ renderFunds(); loadTripsRevenue(); }
   if(t==='monthly'){ renderMonthly(); loadTripsRevenue(); }
+  if(t==='contrib'){ renderContrib(); if(!ctReady) loadContrib(); }
   if(t==='budget') renderBudget();
   if(t==='cushion'){ renderCushion(); loadTripsRevenue(); loadBilling(); }
   if(t==='capital') renderCapital();
@@ -1695,6 +1733,120 @@ function renderCushion(){
   notes.push('Trips not yet submitted are placed one normal payment period after today. With the tick on, new trips are assumed at the recent monthly average: diesel, driver pay and other running costs go out first, and the money comes in about 2 months later — this is what makes the early months tighter. With it off, only work already done is counted and the cost of running new trips is left out, so the result looks better than reality.');
   notes.push('The cash figure is only what you type in; it is not read from any bank. Costs come from the Monthly tab (entered expenses, Fleet repairs, office payroll), so months with missing entries make the cushion look better than it is.');
   $('#cu-notes').innerHTML=notes.map(t=>'• '+esc(t)).join('<br>');
+}
+
+/* ============================================================
+   Government contributions — SSS / PhilHealth / Pag-IBIG payment tracker. Management only.
+   Own data file, so an older open tab of this page can never overwrite it.
+   Payment tracking only: nothing here changes OPEX or Funds.
+   The reminder email script uses the same due-date rule: change both together.
+   ============================================================ */
+const CONTRIB_FILE='emelco_contrib.json';
+const CONTRIB_API=`${PROXY_URL}/contents/${CONTRIB_FILE}`;
+const AGENCIES=[{k:'sss',name:'SSS'},{k:'ph',name:'PhilHealth'},{k:'pi',name:'Pag-IBIG'}];
+function freshContrib(){ return { version:1, settings:{start:'2026-11',due:{sss:0,ph:11,pi:10},_u:''}, items:[] }; }
+function normContrib(d){ const s=freshContrib(); d=d||{}; const st=d.settings||{};
+  s.settings={start:st.start||s.settings.start,due:Object.assign(s.settings.due,st.due||{}),_u:st._u||''}; s.items=d.items||[]; return s; }
+let CT=freshContrib(), ctSha=null, ctReady=false, ctError='', ctBusy=false, ctEditing=null;
+function mergeContrib(local,remote){
+  const out=normContrib(remote);
+  out.items=mergeById(out.items,local.items);
+  if(String(local.settings._u)>String(out.settings._u)) out.settings=local.settings;
+  return out;
+}
+// due date = chosen day of the month after the contribution month (0 or too large = last day)
+function contribDue(ym,day){
+  const next=addMonths(ym,1); const [y,m]=next.split('-').map(Number);
+  const last=new Date(Date.UTC(y,m,0)).getUTCDate();
+  const d=(!day||day>last)?last:day;
+  return next+'-'+String(d).padStart(2,'0');
+}
+const phToday=()=>new Date(Date.now()+8*3600e3).toISOString().slice(0,10);
+const daysBetween=(a,b)=>Math.round((dUTC(b)-dUTC(a))/86400000);
+function contribRows(){
+  const today=phToday(), rows=[], end=today.slice(0,7);
+  for(let ym=CT.settings.start; ym<=end; ym=addMonths(ym,1)){
+    AGENCIES.forEach(a=>{
+      const id=a.k+'-'+ym, rec=CT.items.find(x=>x.id===id)||{};
+      const due=contribDue(ym,n(CT.settings.due[a.k])), left=daysBetween(today,due);
+      const status=rec.paidDate?'paid':left<0?'overdue':left<=7?'soon':'upcoming';
+      rows.push({id,agency:a.name,ym,due,left,status,amount:rec.amount,paidDate:rec.paidDate||'',ref:rec.ref||'',by:rec.by||''});
+    });
+  }
+  return rows;
+}
+async function loadContrib(){
+  if(!isOwner()) return;
+  try{
+    const got=await cloudGetJSON(CONTRIB_API);
+    if(got.__missing){ CT=freshContrib(); ctSha=null; } else { CT=normContrib(got.data); ctSha=got.sha; }
+    ctReady=true; ctError='';
+  }catch(e){ ctReady=false; ctError=String(e.message||e); console.warn('Contributions read failed',e); }
+  renderContrib();
+}
+// Saves at once and reports success only when the cloud confirms it.
+async function pushContrib(){
+  for(let attempt=0; attempt<3; attempt++){
+    const body={ message:`Contributions update ${new Date().toLocaleString('en-PH')}`, content:toB64Utf8(JSON.stringify(CT,null,2)) };
+    if(ctSha) body.sha=ctSha;
+    const r=await fetch(CONTRIB_API,{method:'PUT',headers:{...HDRS,'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(r.ok){ ctSha=(await r.json()).content.sha; return; }
+    if(r.status!==409 && r.status!==422) throw new Error('PUT '+r.status);
+    const got=await cloudGetJSON(CONTRIB_API);
+    if(got.__missing) throw new Error('PUT '+r.status);
+    ctSha=got.sha; CT=mergeContrib(CT,got.data);
+  }
+  throw new Error('save conflict');
+}
+async function commitContrib(change,modal){
+  if(ctBusy||!ctReady) return;
+  ctBusy=true; const before=JSON.stringify(CT); setSync('⏳ saving…','var(--accent)');
+  try{ change(); await pushContrib(); setSync('☁️ saved','var(--green)'); closeModal(modal); toast('Saved'); }
+  catch(e){ console.error(e); CT=normContrib(JSON.parse(before)); setSync('⚠️ not saved','var(--red)'); toast('Not saved — check the connection and press Save again','error'); }
+  finally{ ctBusy=false; renderContrib(); }
+}
+function renderContrib(){
+  if(!isOwner()||!$('#ct-table')) return;
+  $('#ct-body').style.display=ctReady?'':'none';
+  $('#ct-msg').innerHTML=ctReady?'':`<div class="note">${ctError?'Could not read the contributions file ('+esc(ctError)+'). Add "'+CONTRIB_FILE+'" to the Worker\'s ALLOWED_PATHS, then press Sync.':'Loading…'}</div>`;
+  if(!ctReady) return;
+  const rows=contribRows(), by=s=>rows.filter(r=>r.status===s);
+  const sum=l=>l.reduce((t,r)=>t+n(r.amount),0);
+  $('#ct-stats').innerHTML=[['Overdue','overdue','var(--red)'],['Due within 7 days','soon','var(--accent)'],['Upcoming','upcoming','var(--text)'],['Paid','paid','var(--green)']]
+    .map(([label,k,col])=>`<div class="stat-card"><div class="stat-label">${label}</div><div class="stat-value" style="color:${col}">${by(k).length}</div><div class="stat-sub">${sum(by(k))?peso(sum(by(k)))+' entered':'no amounts entered'}</div></div>`).join('');
+  const show=$('#ct-show').value;
+  const list=rows.filter(r=>show==='all'||(show==='paid')===(r.status==='paid')).sort((a,b)=>show==='open'?a.due.localeCompare(b.due):b.due.localeCompare(a.due));
+  const tag=r=>r.status==='paid'?'<span style="color:var(--green);font-weight:700">Paid</span>'
+    :r.status==='overdue'?`<span class="neg" style="font-weight:700">Overdue ${-r.left} day${r.left===-1?'':'s'}</span>`
+    :r.status==='soon'?`<span style="color:var(--accent);font-weight:700">${r.left===0?'Due today':r.left===1?'Due tomorrow':'Due in '+r.left+' days'}</span>`
+    :'<span class="muted">Upcoming</span>';
+  $('#ct-table').innerHTML='<thead><tr><th>Agency</th><th>For month</th><th>Due</th><th style="text-align:right">Amount</th><th>Status</th><th>Date paid</th><th>Reference</th><th></th></tr></thead><tbody>'+
+    (list.length?list.map(r=>`<tr><td><strong>${r.agency}</strong></td><td>${monthLabel(r.ym)}</td><td>${dShort(r.due)} ${r.due.slice(0,4)}</td><td class="num">${r.amount?peso(r.amount):'<span class="muted">—</span>'}</td><td>${tag(r)}</td><td>${esc(r.paidDate)}</td><td>${esc(r.ref)}</td><td><button class="btn btn-ghost btn-sm" onclick="openContrib('${r.id}')">${r.status==='paid'?'Edit':'Mark paid'}</button></td></tr>`).join('')
+    :'<tr><td colspan="8" class="empty">Nothing here.</td></tr>')+'</tbody>';
+}
+function openContrib(id){
+  const r=contribRows().find(x=>x.id===id); if(!r) return;
+  ctEditing=id; $('#ct-title').textContent=r.agency+' — '+monthLabel(r.ym); $('#ct-sub').textContent='Due '+dShort(r.due)+' '+r.due.slice(0,4);
+  $('#ct-amount').value=r.amount||''; $('#ct-date').value=r.paidDate; $('#ct-ref').value=r.ref; openModal('ct-modal');
+}
+function saveContrib(){
+  const amount=parseFloat($('#ct-amount').value)||0, paidDate=$('#ct-date').value, ref=$('#ct-ref').value.trim();
+  if(paidDate && !(amount>0)){ toast('Enter the amount paid','error'); return; }
+  if(paidDate>phToday()){ toast('Date paid is in the future','error'); return; }
+  commitContrib(()=>{
+    const i=CT.items.findIndex(x=>x.id===ctEditing), old=i>=0?CT.items[i]:null;
+    const rec={id:ctEditing,amount,paidDate,ref,by:currentName,_u:nowISO(),
+      hist:old?[...(old.hist||[]),{at:old._u,by:old.by,amount:old.amount,paidDate:old.paidDate,ref:old.ref}]:[]};
+    if(i>=0) CT.items[i]=rec; else CT.items.push(rec);
+  },'ct-modal');
+}
+function openContribSettings(){
+  const s=CT.settings; $('#ct-d-sss').value=s.due.sss; $('#ct-d-ph').value=s.due.ph; $('#ct-d-pi').value=s.due.pi; $('#ct-start').value=s.start; openModal('ct-set-modal');
+}
+function saveContribSettings(){
+  const start=$('#ct-start').value; if(!/^\d{4}-\d{2}$/.test(start)){ toast('Pick the start month','error'); return; }
+  const day=id=>Math.min(31,Math.max(0,parseInt($(id).value,10)||0));
+  commitContrib(()=>{ CT.settings={start,due:{sss:day('#ct-d-sss'),ph:day('#ct-d-ph'),pi:day('#ct-d-pi')},_u:nowISO()}; },'ct-set-modal');
 }
 
 /* ---- start ---- */
